@@ -27,6 +27,7 @@ npm run preview
 
 - `Header` — fixed Practice School wordmark and descriptor.
 - `Projects` — the single page/section, title treatment, autoplay timer, carousel position, and controls.
+- `ProjectCountdown` — a configurable, viewport-triggered countdown displayed as translucent paper pages flipping downward beside the title.
 - `VideoCard` — individual looping preview card with category, numbering, and play affordance.
 - `VideoModal` — full-screen video viewer with blurred video backdrop, controls, and Escape/outside-click close behavior.
 - `App` — page composition.
