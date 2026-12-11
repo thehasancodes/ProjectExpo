@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles.css'
 
@@ -12,6 +12,13 @@ const videos = [
 
 function Header() {
   return <header><a href="#hero" className="logo"><i />Practice School</a><span className="header-note mono">Independent creative practice</span></header>
+}
+
+function Snowfall() {
+  const flakes = useMemo(() => Array.from({ length: 56 }, (_, index) => ({
+    left: `${(index * 37) % 101}%`, size: `${8 + (index % 4) * 2}px`, duration: `${7 + (index % 7) * 1.6}s`, delay: `${-(index % 12) * 1.3}s`, drift: `${-40 + (index % 9) * 10}px`, opacity: .65 + (index % 4) * .08,
+  })), [])
+  return <div className="snow-layer" aria-hidden="true">{flakes.map((flake, index) => <span key={index} className="snowflake" style={{ '--left': flake.left, '--size': flake.size, '--duration': flake.duration, '--delay': flake.delay, '--drift': flake.drift, '--flake-opacity': flake.opacity }} />)}</div>
 }
 
 function CustomCursor() {
@@ -85,6 +92,6 @@ function Projects() {
   </section>
 }
 
-function App() { return <><Header /><main><Projects /></main><CustomCursor /></> }
+function App() { return <><Header /><main><Projects /></main><Snowfall /><CustomCursor /></> }
 
 createRoot(document.getElementById('root')).render(<App />)
