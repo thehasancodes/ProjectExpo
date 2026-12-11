@@ -14,6 +14,46 @@ function Header() {
   return <header><a href="#hero" className="logo"><i />Practice School</a><span className="header-note mono">Independent creative practice</span></header>
 }
 
+function CustomCursor() {
+  const dotRef = useRef(null)
+  const ringRef = useRef(null)
+  const labelRef = useRef(null)
+  useEffect(() => {
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return undefined
+    const root = document.documentElement
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let x = -100, y = -100, rx = -100, ry = -100, shown = false, offsetX = 0, offsetY = 0, frame
+    const setMode = target => {
+      const ring = ringRef.current
+      if (!ring || !target?.closest) return
+      const isCard = target.closest('.video-card')
+      const isDrag = target.closest('.carousel-viewport')
+      const isInteractive = target.closest('a,button,[role="button"]')
+      const mode = isCard ? 'label' : isDrag ? 'label' : isInteractive ? 'link' : ''
+      ring.classList.toggle('is-link', mode === 'link')
+      ring.classList.toggle('is-label', mode === 'label')
+      root.classList.toggle('cur-label', mode === 'label')
+      offsetX = mode === 'label' ? 46 : 0
+      offsetY = mode === 'label' ? 42 : 0
+      if (labelRef.current) labelRef.current.textContent = isCard ? 'View' : isDrag ? 'Drag' : ''
+    }
+    const move = event => {
+      if (event.pointerType !== 'mouse') return
+      x = event.clientX; y = event.clientY
+      if (!shown) { shown = true; rx = x; ry = y; root.classList.add('cur-on', 'cur-hide-native') }
+      if (dotRef.current) dotRef.current.style.transform = `translate3d(${x}px,${y}px,0)`
+      setMode(event.target)
+    }
+    const down = event => { if (event.pointerType === 'mouse') ringRef.current?.classList.add('is-down') }
+    const up = () => ringRef.current?.classList.remove('is-down')
+    const out = event => { if (!event.relatedTarget) { shown = false; root.classList.remove('cur-on', 'cur-label', 'cur-hide-native') } }
+    const follow = () => { const easing = reduced ? 1 : .18; rx += (x + offsetX - rx) * easing; ry += (y + offsetY - ry) * easing; if (ringRef.current) ringRef.current.style.transform = `translate3d(${rx}px,${ry}px,0)`; frame = requestAnimationFrame(follow) }
+    window.addEventListener('pointermove', move, { passive: true }); window.addEventListener('pointerdown', down); window.addEventListener('pointerup', up); document.addEventListener('pointerout', out); frame = requestAnimationFrame(follow)
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('pointermove', move); window.removeEventListener('pointerdown', down); window.removeEventListener('pointerup', up); document.removeEventListener('pointerout', out); root.classList.remove('cur-on', 'cur-label', 'cur-hide-native') }
+  }, [])
+  return <><div ref={ringRef} className="cur-ring" aria-hidden="true"><span ref={labelRef} /></div><div ref={dotRef} className="cur-dot" aria-hidden="true" /></>
+}
+
 function VideoCard({ video, index, active, onOpen }) {
   return <div className={`video-card ${active ? 'active' : ''}`} onClick={() => onOpen(index)} onKeyDown={e => e.key === 'Enter' && onOpen(index)} role="button" tabIndex="0" aria-label={`Play ${video.title}`} style={{ '--accent': video.accent }}>
     <div className="video-frame"><video src={video.src} muted autoPlay loop playsInline preload="metadata" /><span className="play-mark">↗</span></div>
@@ -45,6 +85,6 @@ function Projects() {
   </section>
 }
 
-function App() { return <><Header /><main><Projects /></main></> }
+function App() { return <><Header /><main><Projects /></main><CustomCursor /></> }
 
 createRoot(document.getElementById('root')).render(<App />)
