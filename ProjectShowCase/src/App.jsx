@@ -1,11 +1,11 @@
-import './App.css'
+import { BrowserRouter } from "react-router-dom";
+import "./App.css";
+import AppRoutes from "./navigation/AppRoutes.jsx";
 
-function App() {
+export default function App() {
   return (
-    <div>
-      
-    </div>
-  )
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
+  );
 }
-
-export default App
