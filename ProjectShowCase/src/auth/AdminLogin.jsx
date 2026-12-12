@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import CustomCursor from '../components/CustomCursor.jsx'
 import { signInAdmin } from '../services/authServiceAdmin.js'
 
+// Replace the demo sign-in service with the admin auth API when its contract exists.
 function AdminLogin() {
   const navigate = useNavigate()
   const [error, setError] = useState('')

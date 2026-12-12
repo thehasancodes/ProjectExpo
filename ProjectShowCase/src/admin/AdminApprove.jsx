@@ -9,6 +9,7 @@ import {
   rejectPendingProject,
 } from '../services/projectServiceAdmin.js'
 
+// Approval actions update the same store read by the dashboard and showcase.
 function getErrorMessage(error) {
   return error instanceof Error
     ? error.message

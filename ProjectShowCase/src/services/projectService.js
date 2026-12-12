@@ -1,64 +1,30 @@
-// Hosted / pending projects and uploaded media (localStorage + IndexedDB).
-const HOSTED_KEY = "ps_admin_hosted";
-const PENDING_KEY = "ps_admin_pending";
+import {
+  getPendingProjects as readPendingProjects,
+  getPublishedProjects,
+  getStudentSubmissions,
+  submitPendingProject,
+} from "./projectServiceAdmin.js";
+import { assertDemoMode } from "./dataMode.js";
+
 const MEDIA_DB = "practice-school-media";
 const MEDIA_STORE = "files";
 
-function readList(key) {
-  const value = localStorage.getItem(key);
-  if (!value) return [];
-  const parsed = JSON.parse(value);
-  if (!Array.isArray(parsed))
-    throw new Error(`Saved data for ${key} is invalid.`);
-  return parsed;
-}
-
+// Student and public screens use the same local project repository as admin.
+// Replace this service boundary with API-backed methods when the contract exists.
 export function getHostedProjects() {
-  return readList(HOSTED_KEY);
-}
-
-export function saveHostedProjects(projects) {
-  localStorage.setItem(HOSTED_KEY, JSON.stringify(projects));
+  return getPublishedProjects();
 }
 
 export function getPendingProjects() {
-  return readList(PENDING_KEY);
+  return readPendingProjects();
 }
 
-export function savePendingProjects(projects) {
-  localStorage.setItem(PENDING_KEY, JSON.stringify(projects));
+export function getStudentProjects(email) {
+  return getStudentSubmissions(email);
 }
 
 export function submitProject(project) {
-  const pending = getPendingProjects();
-  pending.unshift({
-    ...project,
-    slug: `${
-      project.title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "") || "project"
-    }-${Date.now()}`,
-    submittedAt: new Date().toISOString(),
-    status: "Pending Review",
-  });
-  savePendingProjects(pending);
-}
-
-export function approveProject(project) {
-  const hosted = getHostedProjects();
-  hosted.unshift({
-    ...project,
-    status: "Published",
-    category: project.category || "Student Project",
-    headline: project.headline || project.description,
-    lead:
-      project.members && project.members[0]
-        ? project.members[0].name
-        : project.submittedBy,
-    stack: project.stack || "",
-  });
-  saveHostedProjects(hosted);
+  return submitPendingProject(project);
 }
 
 function openMediaStore() {
@@ -76,35 +42,44 @@ function openMediaStore() {
 }
 
 export async function saveProjectFile(file) {
+  assertDemoMode();
   const db = await openMediaStore();
   const key = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  await new Promise((resolve, reject) => {
-    const transaction = db.transaction(MEDIA_STORE, "readwrite");
-    transaction.objectStore(MEDIA_STORE).put(file, key);
-    transaction.oncomplete = resolve;
-    transaction.onerror = () =>
-      reject(transaction.error || new Error("Unable to save uploaded media."));
-    transaction.onabort = () =>
-      reject(
-        transaction.error || new Error("Saving uploaded media was aborted."),
-      );
-  });
-  db.close();
+  try {
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction(MEDIA_STORE, "readwrite");
+      transaction.objectStore(MEDIA_STORE).put(file, key);
+      transaction.oncomplete = resolve;
+      transaction.onerror = () =>
+        reject(transaction.error || new Error("Unable to save uploaded media."));
+      transaction.onabort = () =>
+        reject(
+          transaction.error || new Error("Saving uploaded media was aborted."),
+        );
+    });
+  } finally {
+    db.close();
+  }
   return key;
 }
 
 export async function getProjectFileUrl(key) {
+  assertDemoMode();
   if (!key) return "";
   const db = await openMediaStore();
-  const file = await new Promise((resolve, reject) => {
-    const request = db
-      .transaction(MEDIA_STORE, "readonly")
-      .objectStore(MEDIA_STORE)
-      .get(key);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () =>
-      reject(request.error || new Error("Unable to load project media."));
-  });
-  db.close();
+  let file;
+  try {
+    file = await new Promise((resolve, reject) => {
+      const request = db
+        .transaction(MEDIA_STORE, "readonly")
+        .objectStore(MEDIA_STORE)
+        .get(key);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () =>
+        reject(request.error || new Error("Unable to load project media."));
+    });
+  } finally {
+    db.close();
+  }
   return file ? URL.createObjectURL(file) : "";
 }

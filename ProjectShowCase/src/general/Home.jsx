@@ -4,7 +4,7 @@ import CustomCursor from "../components/CustomCursor.jsx";
 import Header from "../components/Header.jsx";
 import Modal from "../components/Modal.jsx";
 import { CurtainSidebar } from "../components/Sidebar.jsx";
-import { demoProjects } from "../demo/projects.js";
+import { demoPosterFallback } from "../demo/media.js";
 import { getSession } from "../services/authService.js";
 import { getHostedProjects, getProjectFileUrl } from "../services/projectService.js";
 
@@ -12,6 +12,7 @@ const CURSOR_LABELS = [
   { selector: ".video-card", text: "View" },
   { selector: ".carousel-viewport", text: "Drag" },
 ];
+const EMPTY_POSTER = demoPosterFallback;
 
 // Tracks listeners registered by the page script so StrictMode cleanup is complete.
 function runScript(init) {
@@ -37,6 +38,7 @@ function runScript(init) {
 function initPage() {
 
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      // The service supplies the shared demo/API data source for this page.
       const escapeHtml = (value) => String(value || "").replace(/[&<>"']/g, (char) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
       }[char]));
@@ -48,19 +50,19 @@ function initPage() {
           return "#";
         }
       };
-      const emptyPoster = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%231a1b16'/%3E%3C/svg%3E";
-      const hostedProjects = getHostedProjects();
-      const demoSlugs = new Set(demoProjects.map((project) => project.slug));
-      const additionalHostedProjects = hostedProjects.filter(
-        (project) => !demoSlugs.has(project.slug),
-      );
-      const videos = [...demoProjects, ...additionalHostedProjects].map((project) => {
+      const videos = getHostedProjects().map((project) => {
         const members = Array.isArray(project.members) ? project.members : [];
-        const hasDemoLead = project.lead && typeof project.lead === "object";
-        const lead = hasDemoLead
-          ? project.lead
-          : members[0] || { name: project.lead || project.submittedByName || "Student Team", email: "" };
-        const teamMembers = hasDemoLead ? members : members.slice(1);
+        const lead =
+          project.leadProfile ||
+          (project.lead && typeof project.lead === "object"
+            ? project.lead
+            : members[0] || {
+                name: project.lead || project.submittedByName || "Student Team",
+                email: "",
+              });
+        const hasLeadProfile = Boolean(project.leadProfile) ||
+          Boolean(project.lead && typeof project.lead === "object");
+        const teamMembers = hasLeadProfile ? members : members.slice(1);
         const initials = (name) => String(name || "PS").split(/\s+/).slice(0, 2).map((part) => part[0] || "").join("").toUpperCase();
         const description = Array.isArray(project.description)
           ? project.description
@@ -72,7 +74,7 @@ function initPage() {
           slug: escapeHtml(project.slug),
           title: escapeHtml(project.title),
           category: escapeHtml(project.category || "Student Project"),
-          poster: escapeHtml(project.poster || emptyPoster),
+          poster: escapeHtml(project.poster || EMPTY_POSTER),
           thumbnailKey: escapeHtml(project.thumbnailKey),
           walkthroughKey: escapeHtml(project.walkthroughKey),
           github: safeWebUrl(project.github),
@@ -253,7 +255,6 @@ function initPage() {
         const modalVideo = document.getElementById("modal-video");
         const modalCategory = document.getElementById("modal-category");
         const modalTitle = document.getElementById("modal-title");
-
         track.replaceChildren();
         dotsContainer.replaceChildren();
 
@@ -326,8 +327,15 @@ function initPage() {
 
           track.appendChild(card);
           cardElements.push({ card, logicalIndex, index });
+          const image = card.querySelector(".video-poster");
+          image.addEventListener(
+            "error",
+            () => {
+              image.src = EMPTY_POSTER;
+            },
+            { once: true },
+          );
           if (video.thumbnailKey) {
-            const image = card.querySelector(".video-poster");
             getProjectFileUrl(video.thumbnailKey).then((url) => {
               if (url) image.src = url;
             }).catch((error) => console.error("Unable to load project thumbnail.", error));
@@ -400,6 +408,9 @@ function initPage() {
           modal.setAttribute("aria-label", video.title);
           modal.style.setProperty("--accent", video.accent);
           modal.style.setProperty("--modal-scroll", "0");
+          modalPoster.onerror = () => {
+            modalPoster.src = EMPTY_POSTER;
+          };
           modalPoster.src = video.poster;
           modalPoster.alt = video.title;
           modalCategory.textContent = video.category;
@@ -795,7 +806,7 @@ export default function Home() {
             <div className="modal-stage grid min-h-[calc(1024px_-_clamp(32px,61px,64px))] place-items-start justify-items-center pt-[20px]">
               <div className="modal-video-shell relative z-[1] grid w-full max-w-[940px] gap-[14px]">
                 <Button id="modal-close" className="modal-close mono justify-self-end py-[8px] text-ink transition-colors hover:text-accent">Close &#10005;</Button>
-                <img id="modal-poster" className="modal-poster aspect-video max-h-[614px] w-full border border-[rgba(236,235,228,0.16)] bg-[#080906] object-cover shadow-[0_36px_100px_rgba(0,0,0,0.7)] max-[700px]:max-h-[634px]" src="" alt="" />
+                <img id="modal-poster" className="modal-poster aspect-video max-h-[614px] w-full border border-[rgba(236,235,228,0.16)] bg-[#080906] object-cover shadow-[0_36px_100px_rgba(0,0,0,0.7)] max-[700px]:max-h-[634px]" src={EMPTY_POSTER} alt="" />
                 <video id="modal-video" className="modal-poster aspect-video max-h-[614px] w-full border border-[rgba(236,235,228,0.16)] bg-[#080906] object-cover shadow-[0_36px_100px_rgba(0,0,0,0.7)] max-[700px]:max-h-[634px]" controls playsInline hidden />
                 <div className="modal-caption-row flex flex-wrap items-end justify-between gap-[18px]">
                   <div className="modal-caption flex flex-wrap items-baseline gap-[18px] max-[700px]:flex-col max-[700px]:gap-[4px]">

@@ -6,6 +6,7 @@ import { CurtainSidebar } from "../components/Sidebar.jsx";
 import { getSession } from "../services/authService.js";
 import { saveProjectFile, submitProject } from "../services/projectService.js";
 
+// Keep uploads and submission status behind these services when the API is added.
 // Tracks listeners registered by the page script so StrictMode cleanup is complete.
 function runScript(init) {
   const added = [];

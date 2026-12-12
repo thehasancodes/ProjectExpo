@@ -4,7 +4,7 @@ import CustomCursor from "../components/CustomCursor.jsx";
 import Header from "../components/Header.jsx";
 import { CurtainSidebar } from "../components/Sidebar.jsx";
 import { getSession } from "../services/authService.js";
-import { getHostedProjects, getPendingProjects } from "../services/projectService.js";
+import { getStudentProjects } from "../services/projectService.js";
 
 // Tracks listeners registered by the page script so StrictMode cleanup is complete.
 function runScript(init) {
@@ -41,8 +41,8 @@ function initPage() {
   document.getElementById("meta-cohort").textContent = session.cohort || "Not specified";
   document.getElementById("meta-track").textContent = session.track || "Not specified";
 
-  const submissions = [...getPendingProjects(), ...getHostedProjects()]
-    .filter((project) => project.submittedBy === session.email);
+  // The service owns demo/API selection; keep this page focused on rendering.
+  const submissions = getStudentProjects(session.email);
   document.getElementById("meta-count").textContent =
     `${submissions.length} Project${submissions.length === 1 ? "" : "s"}`;
 
@@ -69,7 +69,14 @@ function initPage() {
       const status = document.createElement("span");
       status.className =
         "inline-flex shrink-0 border border-line px-[9px] py-[3px] font-mono text-[0.625rem] text-[#a5b8a0]";
-      status.textContent = project.status || "Pending Review";
+      status.textContent =
+        {
+          pending: "Pending Review",
+          published: "Published",
+          rejected: "Rejected",
+        }[String(project.status || "").toLowerCase()] ||
+        project.status ||
+        "Pending Review";
       if (String(project.status || "").toLowerCase() === "rejected") {
         status.classList.add("border-accent", "text-accent");
       }

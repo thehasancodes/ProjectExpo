@@ -1,17 +1,11 @@
+import { demoAccounts } from "../demo/accounts.js";
+import { assertDemoMode } from "./dataMode.js";
+
 // Accounts + session data layer (localStorage).
 const ACCOUNTS_KEY = "ps_accounts";
 const SESSION_KEY = "ps_auth_user";
 
-export const demoAccounts = [
-  {
-    name: "Practice School Student",
-    email: "student@practiceschool.edu",
-    password: "Student@2026",
-    cohort: "Practice School '26",
-    track: "Full-Stack Systems",
-    role: "student",
-  },
-];
+// Keep demo sign-in here until a backend auth contract replaces this adapter.
 
 function readList(key) {
   const value = localStorage.getItem(key);
@@ -23,6 +17,7 @@ function readList(key) {
 }
 
 export function getAccounts() {
+  assertDemoMode();
   const accounts = readList(ACCOUNTS_KEY);
   demoAccounts.forEach((demo) => {
     if (
@@ -36,11 +31,13 @@ export function getAccounts() {
 }
 
 export function getSession() {
+  assertDemoMode();
   const value = localStorage.getItem(SESSION_KEY);
   return value ? JSON.parse(value) : null;
 }
 
 export function signIn(email, password, role) {
+  assertDemoMode();
   const account = getAccounts().find(
     (item) =>
       item.email.toLowerCase() === email.trim().toLowerCase() &&
@@ -48,12 +45,14 @@ export function signIn(email, password, role) {
       item.role === role,
   );
   if (!account) return false;
-  const { password: _password, ...user } = account;
+  const user = { ...account };
+  delete user.password;
   localStorage.setItem(SESSION_KEY, JSON.stringify(user));
   return true;
 }
 
 export function registerStudent({ name, email, password, cohort, track }) {
+  assertDemoMode();
   const accounts = getAccounts();
   if (
     accounts.some(
@@ -72,11 +71,13 @@ export function registerStudent({ name, email, password, cohort, track }) {
   };
   accounts.push(account);
   localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
-  const { password: _password, ...user } = account;
+  const user = { ...account };
+  delete user.password;
   localStorage.setItem(SESSION_KEY, JSON.stringify(user));
   return { user };
 }
 
 export function signOut() {
+  assertDemoMode();
   localStorage.removeItem(SESSION_KEY);
 }

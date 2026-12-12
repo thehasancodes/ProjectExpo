@@ -22,6 +22,8 @@ const titles = {
   "/profile": "Practice School — Profile",
 };
 
+// Route guards use the active auth service; replace the service implementation
+// with the backend session contract without duplicating checks in each page.
 function RequireStudent({ children }) {
   const session = getSession();
   const { pathname } = useLocation();

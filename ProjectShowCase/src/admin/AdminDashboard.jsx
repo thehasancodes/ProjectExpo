@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Sidebar from '../components/SidebarAdmin.jsx'
 import { signOutAdmin } from '../services/authServiceAdmin.js'
+import { demoPosterFallback } from '../demo/media.js'
 import {
   getDashboardData,
   removePublishedProject,
   updatePublishedProject,
 } from '../services/projectServiceAdmin.js'
 
+// Keep project reads and writes in the shared service, not in this UI component.
 const fieldClass =
   'w-full border border-line bg-ground px-[13px] py-[11px] font-display text-sm text-ink outline-none focus:border-accent'
 const fieldLabelClass =
@@ -30,7 +32,10 @@ function ProjectCard({ project, index, onOpen }) {
         <img
           alt={project.title}
           className="block size-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
-          src={project.poster}
+          onError={(event) => {
+            event.currentTarget.src = demoPosterFallback
+          }}
+          src={project.poster || demoPosterFallback}
         />
         <span className="absolute top-3 left-3 border border-line bg-ground/85 px-[9px] py-1 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[#a5b8a0]">
           Live
@@ -116,7 +121,10 @@ function ProjectEditModal({
         <img
           alt={draft.title}
           className="aspect-video max-h-[280px] w-full border border-line bg-[#080906] object-cover"
-          src={draft.poster}
+          onError={(event) => {
+            event.currentTarget.src = demoPosterFallback
+          }}
+          src={draft.poster || demoPosterFallback}
         />
 
         <form className="grid gap-4" onSubmit={onSave}>

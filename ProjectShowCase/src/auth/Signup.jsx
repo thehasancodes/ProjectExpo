@@ -5,6 +5,7 @@ import Footer from "../components/Footer.jsx";
 import Header from "../components/Header.jsx";
 import { registerStudent, signIn } from "../services/authService.js";
 
+// This page uses the demo auth adapter until the backend auth contract is ready.
 // Tracks listeners registered by the page script so StrictMode cleanup is complete.
 function runScript(init) {
   const added = [];

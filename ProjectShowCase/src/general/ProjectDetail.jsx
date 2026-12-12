@@ -2,7 +2,11 @@ import { useEffect } from "react";
 import Button from "../components/Button.jsx";
 import CustomCursor from "../components/CustomCursor.jsx";
 import Header from "../components/Header.jsx";
-import { demoProjects } from "../demo/projects.js";
+import { demoPosterFallback } from "../demo/media.js";
+import {
+  getHostedProjects,
+  getProjectFileUrl,
+} from "../services/projectService.js";
 
 // Tracks listeners registered by the page script so StrictMode cleanup is complete.
 function runScript(init) {
@@ -25,11 +29,106 @@ function runScript(init) {
   };
 }
 
+function escapeHtml(value) {
+  return String(value || "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[char]);
+}
+
+function safeWebUrl(value) {
+  try {
+    const url = new URL(value);
+    return ["http:", "https:"].includes(url.protocol) ? url.href : "#";
+  } catch {
+    return "#";
+  }
+}
+
+function toDetailProject(project) {
+  const members = Array.isArray(project.members) ? project.members : [];
+  const hasLeadProfile =
+    Boolean(project.leadProfile) ||
+    Boolean(project.lead && typeof project.lead === "object");
+  const lead =
+    project.leadProfile ||
+    (project.lead && typeof project.lead === "object"
+      ? project.lead
+      : members[0] || {
+          name: project.lead || project.submittedByName || "Team Lead",
+        });
+  const initials = (name) =>
+    String(name || "PS")
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0] || "")
+      .join("")
+      .toUpperCase();
+
+  return {
+    ...project,
+    description: Array.isArray(project.description)
+      ? project.description
+      : [project.description].filter(Boolean),
+    stack: Array.isArray(project.stack)
+      ? project.stack
+      : String(project.stack || "")
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean),
+    lead: {
+      ...lead,
+      name: lead.name || "Team Lead",
+      initials: lead.initials || initials(lead.name),
+      role: lead.role || "Project Contributor",
+      github: safeWebUrl(lead.github),
+      handle: lead.handle || lead.email || "",
+    },
+    members: (hasLeadProfile ? members : members.slice(1)).map((member) => ({
+      ...member,
+      initials: member.initials || initials(member.name),
+      role: member.role || "Contributor",
+      detail: member.detail || member.email || "",
+      handle: member.handle || member.email || "",
+      github: safeWebUrl(member.github),
+    })),
+    poster:
+      project.poster && safeWebUrl(project.poster) !== "#"
+        ? project.poster
+        : demoPosterFallback,
+    github: safeWebUrl(project.github),
+    githubLabel:
+      project.githubLabel ||
+      String(project.github || "Repository not provided").replace(/^https?:\/\//, ""),
+    liveUrl: safeWebUrl(project.liveUrl),
+    liveLabel:
+      project.liveLabel ||
+      (project.liveUrl
+        ? project.liveUrl.replace(/^https?:\/\//, "")
+        : "Not provided"),
+    cohort: project.cohort || "Practice School",
+    duration: project.duration || "00:00",
+    accent: project.accent || "#ff4d2e",
+  };
+}
+
 function initPage() {
 
       let ambientAnimation;
       let scrollCueAnimation;
-      const projects = demoProjects;
+      const generatedPosterUrls = [];
+      // Public details read from the same published-project service as the listing.
+      const projects = getHostedProjects().map(toDetailProject);
+      if (!projects.length) {
+        document.querySelector(".ambient-bg").classList.add("hidden");
+        document.getElementById("video-stage").classList.add("hidden");
+        document.getElementById("project-details").classList.add("hidden");
+        document.getElementById("project-empty-state").hidden = false;
+        return () => {};
+      }
 
       const ghSvg = `<svg class="size-[14px] fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .7a11.3 11.3 0 0 0-3.57 22.02c.57.1.78-.25.78-.55v-2.16c-3.18.69-3.85-1.34-3.85-1.34-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.15.08 1.75 1.18 1.75 1.18 1.02 1.75 2.68 1.25 3.33.96.1-.74.4-1.25.73-1.54-2.54-.29-5.21-1.27-5.21-5.66 0-1.25.45-2.27 1.18-3.07-.12-.29-.51-1.45.11-3.03 0 0 .96-.31 3.12 1.17a10.8 10.8 0 0 1 5.68 0c2.16-1.48 3.12-1.17 3.12-1.17.62 1.58.23 2.74.11 3.03.73.8 1.18 1.82 1.18 3.07 0 4.4-2.67 5.36-5.22 5.65.41.36.78 1.07.78 2.16v3.2c0 .3.2.66.79.55A11.3 11.3 0 0 0 12 .7Z"/></svg>`;
 
@@ -37,6 +136,7 @@ function initPage() {
       let isMuted = true;
       let progressPct = 28;
       let playInterval = null;
+      let activeProjectIndex = 0;
 
       function getInitialSlug() {
         try {
@@ -48,6 +148,7 @@ function initPage() {
       }
 
       function renderProject(index) {
+        activeProjectIndex = index;
         const p = projects[index];
         document.documentElement.style.setProperty("--accent", p.accent);
 
@@ -55,6 +156,9 @@ function initPage() {
         stage.style.setProperty("--backdrop", `url(${p.poster})`);
 
         const poster = document.getElementById("player-poster");
+        poster.onerror = () => {
+          poster.src = demoPosterFallback;
+        };
         poster.src = p.poster;
         poster.alt = `${p.title} walkthrough`;
 
@@ -65,11 +169,13 @@ function initPage() {
         document.getElementById("project-headline").textContent = p.headline;
 
         const descEl = document.getElementById("project-description");
-        descEl.innerHTML = p.description.map((para) => `<p>${para}</p>`).join("");
+        descEl.innerHTML = p.description
+          .map((para) => `<p>${escapeHtml(para)}</p>`)
+          .join("");
 
         const stackEl = document.getElementById("project-stack");
         stackEl.innerHTML = p.stack
-          .map((tech) => `<span class="border border-line bg-surface px-[12px] py-[6px] font-mono text-[0.6875rem] tracking-[0.06em]">${tech}</span>`)
+          .map((tech) => `<span class="border border-line bg-surface px-[12px] py-[6px] font-mono text-[0.6875rem] tracking-[0.06em]">${escapeHtml(tech)}</span>`)
           .join("");
 
         const ghLink = document.getElementById("github-repo-link");
@@ -93,19 +199,19 @@ function initPage() {
         document.getElementById("team-lead-card").innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-[24px] border border-line bg-surface p-[24px]">
             <div class="flex items-center gap-[18px]">
-              <div class="grid size-[52px] shrink-0 place-items-center bg-accent font-mono text-[0.9375rem] font-medium text-ground">${p.lead.initials}</div>
+              <div class="grid size-[52px] shrink-0 place-items-center bg-accent font-mono text-[0.9375rem] font-medium text-ground">${escapeHtml(p.lead.initials)}</div>
               <div class="grid gap-[4px]">
               <div class="flex flex-wrap items-center gap-[10px]">
-                <span class="text-[1.25rem] font-semibold tracking-[-0.02em]">${p.lead.name}</span>
+                <span class="text-[1.25rem] font-semibold tracking-[-0.02em]">${escapeHtml(p.lead.name)}</span>
                 <span class="border border-accent bg-[rgba(255,77,46,0.14)] px-[8px] py-[3px] font-mono text-[0.625rem] tracking-[0.08em] text-accent uppercase">Team Lead</span>
               </div>
-              <span class="text-[0.9375rem] text-muted">${p.lead.role}</span>
+              <span class="text-[0.9375rem] text-muted">${escapeHtml(p.lead.role)}</span>
             </div>
           </div>
           <div class="flex items-center gap-[12px]">
             <a class="inline-flex items-center gap-[6px] border border-line px-[12px] py-[8px] font-mono text-muted transition-colors hover:border-ink hover:text-ink" href="${p.lead.github}" target="_blank" rel="noreferrer">
               ${ghSvg}
-              <span>${p.lead.handle}</span>
+              <span>${escapeHtml(p.lead.handle)}</span>
             </a>
           </div>
           </div>
@@ -118,16 +224,16 @@ function initPage() {
           <article class="grid content-between gap-[14px] border border-line bg-surface p-[20px]">
             <div class="grid gap-[12px]">
               <div class="flex items-center gap-[12px]">
-                <div class="grid size-[40px] shrink-0 place-items-center bg-line font-mono text-[0.8125rem] text-ink">${m.initials}</div>
+                <div class="grid size-[40px] shrink-0 place-items-center bg-line font-mono text-[0.8125rem] text-ink">${escapeHtml(m.initials)}</div>
                 <div>
-                  <h4 class="text-[1.0625rem] font-medium tracking-[-0.02em]">${m.name}</h4>
-                  <span class="font-mono text-[0.625rem] tracking-[0.08em] text-accent uppercase">${m.role}</span>
+                  <h4 class="text-[1.0625rem] font-medium tracking-[-0.02em]">${escapeHtml(m.name)}</h4>
+                  <span class="font-mono text-[0.625rem] tracking-[0.08em] text-accent uppercase">${escapeHtml(m.role)}</span>
                 </div>
               </div>
-              <p class="text-[0.875rem] leading-[1.5] text-muted">${m.detail}</p>
+              <p class="text-[0.875rem] leading-[1.5] text-muted">${escapeHtml(m.detail)}</p>
             </div>
             <div class="mono flex items-center justify-between border-t border-line pt-[12px] text-muted">
-              <a href="${m.github}" target="_blank" rel="noreferrer">${m.handle} ↗</a>
+              <a href="${m.github}" target="_blank" rel="noreferrer">${escapeHtml(m.handle)} ↗</a>
             </div>
           </article>
         `,
@@ -139,7 +245,7 @@ function initPage() {
           .map(
             (item, idx) => `
           <button class="border border-line bg-surface px-[16px] py-[10px] text-[0.875rem] text-muted transition-colors hover:border-ink hover:text-ink ${idx === index ? "border-accent text-ink" : ""}" data-idx="${idx}">
-            0${idx + 1} · ${item.title}
+            0${idx + 1} · ${escapeHtml(item.title)}
           </button>
         `,
           )
@@ -212,7 +318,18 @@ function initPage() {
         [...projects, ...projects].forEach((item) => {
           const card = document.createElement("div");
           card.className = "aspect-video flex-[0_0_460px] overflow-hidden opacity-[0.65]";
-          card.innerHTML = `<img class="block size-full object-cover" src="${item.poster}" alt="" />`;
+          const image = document.createElement("img");
+          image.className = "block size-full object-cover";
+          image.alt = "";
+          image.src = item.poster;
+          image.addEventListener(
+            "error",
+            () => {
+              image.src = demoPosterFallback;
+            },
+            { once: true },
+          );
+          card.appendChild(image);
           ambientTrack.appendChild(card);
         });
         ambientAnimation = ambientTrack.animate(
@@ -235,10 +352,30 @@ function initPage() {
       const foundIdx = projects.findIndex((p) => p.slug === slug);
       renderProject(foundIdx >= 0 ? foundIdx : 0);
 
+      projects.forEach((project, index) => {
+        if (!project.thumbnailKey) return;
+        getProjectFileUrl(project.thumbnailKey)
+          .then((url) => {
+            if (!url) return;
+            generatedPosterUrls.push(url);
+            project.poster = url;
+            if (index === activeProjectIndex) {
+              document.getElementById("player-poster").src = url;
+              document
+                .getElementById("video-stage")
+                .style.setProperty("--backdrop", `url("${url}")`);
+            }
+          })
+          .catch((error) =>
+            console.error("Unable to load project thumbnail.", error),
+          );
+      });
+
       return () => {
         clearInterval(playInterval);
         ambientAnimation?.cancel();
         scrollCueAnimation?.cancel();
+        generatedPosterUrls.forEach((url) => URL.revokeObjectURL(url));
       };
 }
 
@@ -261,6 +398,13 @@ export default function ProjectDetail() {
       </Header>
 
     <main>
+      <p
+        id="project-empty-state"
+        className="mx-auto mt-[180px] w-fit border border-line bg-surface px-6 py-5 text-muted"
+        hidden
+      >
+        This project is not currently published.
+      </p>
       <div className="ambient-bg pointer-events-none fixed inset-0 z-0 flex items-center overflow-hidden blur-[14px] saturate-[0.85] brightness-[0.58] opacity-[calc(1-var(--scroll-progress,0)*0.92)] scale-[1.04]" aria-hidden="true">
         <div id="ambient-track" className="ambient-track flex gap-[28px] pl-[28px]" />
       </div>

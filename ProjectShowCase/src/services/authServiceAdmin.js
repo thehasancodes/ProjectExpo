@@ -1,6 +1,9 @@
+import { assertDemoMode } from "./dataMode.js";
+
 const ADMIN_AUTH_KEY = "ps_admin_authed";
 
 export function signInAdmin({ email, password }) {
+  assertDemoMode();
   if (
     typeof email !== "string" ||
     !email.trim() ||
@@ -21,6 +24,7 @@ export function signInAdmin({ email, password }) {
 }
 
 export function isAdminAuthenticated() {
+  assertDemoMode();
   try {
     return window.localStorage.getItem(ADMIN_AUTH_KEY) === "true";
   } catch {
@@ -29,6 +33,7 @@ export function isAdminAuthenticated() {
 }
 
 export function signOutAdmin() {
+  assertDemoMode();
   try {
     window.localStorage.removeItem(ADMIN_AUTH_KEY);
   } catch {
