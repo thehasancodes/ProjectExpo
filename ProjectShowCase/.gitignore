@@ -11,12 +11,45 @@ node_modules
 dist
 dist-ssr
 *.local
+.vite/
+.vercel
+.turbo
+.cache
+.npm/
+.pnpm-store/
+.yarn/cache/
+coverage
+.nyc_output/
+playwright-report/
+test-results/
+blob-report/
+*.tsbuildinfo
+.eslintcache
+*.stackdump
+
+# Local AI agent and skill downloads
+.agents/
+.claude/agents/
+.cursor/rules/
+.github/agents/
+.github/skills/
+skills-lock.json
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
 
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
+.vscode-test
+.history
 .idea
 .DS_Store
+Thumbs.db
+Desktop.ini
 *.suo
 *.ntvs*
 *.njsproj

@@ -1,10 +1,9 @@
 import './App.css'
+import AppRoutes from './navigation/AppRoutes.jsx'
 
 function App() {
   return (
-    <div>
-      
-    </div>
+    <AppRoutes />
   )
 }
 

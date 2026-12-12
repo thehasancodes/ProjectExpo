@@ -1,1 +1,25 @@
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,400;12..96,500;12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&display=swap");
 @import "tailwindcss";
+
+@theme {
+  --color-ground: #11120e;
+  --color-surface: #1a1b16;
+  --color-line: #2c2d26;
+  --color-ink: #ecebe4;
+  --color-muted: #9a998e;
+  --color-accent: #ff4d2e;
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  :root {
+    --admin-type-scale: 110%;
+    font-size: var(--admin-type-scale);
+  }
+}
+
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
