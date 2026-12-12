@@ -395,7 +395,14 @@ function VideoModal({ index, onClose }) {
         <button className="modal-close mono" onClick={onClose}>
           Close ✕
         </button>
-        <video src={video.full} controls autoPlay playsInline preload="auto" />
+        <video
+          src={video.full}
+          controls
+          autoPlay
+          playsInline
+          muted
+          preload="auto"
+        />
         <div className="modal-caption">
           <span className="mono">{video.category}</span>
           <h2>{video.title}</h2>
@@ -409,6 +416,12 @@ function Projects() {
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(null);
   const timer = useRef(null);
+  const carouselRef = useRef(null);
+  const activeRef = useRef(active);
+  const selectRef = useRef(null);
+  const swipeStart = useRef(null);
+  const isDragging = useRef(false);
+  const suppressClickUntil = useRef(0);
   useEffect(() => {
     timer.current = setInterval(
       () => setActive((current) => (current + 1) % videos.length),
@@ -424,6 +437,93 @@ function Projects() {
       5000,
     );
   };
+  useEffect(() => {
+    activeRef.current = active;
+    selectRef.current = select;
+  }, [active, select]);
+  useEffect(() => {
+    const carousel = carouselRef.current;
+    if (!carousel) return;
+
+    let accumulatedDelta = 0;
+    let gestureHandled = false;
+    let idleTimer;
+    const handleWheel = (event) => {
+      const delta =
+        Math.abs(event.deltaX) > Math.abs(event.deltaY)
+          ? event.deltaX
+          : event.deltaY;
+      if (!delta) return;
+
+      event.preventDefault();
+      const scale =
+        event.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? 16
+          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+            ? window.innerHeight
+            : 1;
+      accumulatedDelta += delta * scale;
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        accumulatedDelta = 0;
+        gestureHandled = false;
+      }, 180);
+
+      if (gestureHandled || Math.abs(accumulatedDelta) < 30) return;
+      gestureHandled = true;
+      const direction = accumulatedDelta > 0 ? 1 : -1;
+      accumulatedDelta = 0;
+      selectRef.current?.(
+        (activeRef.current + direction + videos.length) % videos.length,
+      );
+    };
+
+    carousel.addEventListener("wheel", handleWheel, { passive: false });
+    return () => {
+      clearTimeout(idleTimer);
+      carousel.removeEventListener("wheel", handleWheel);
+    };
+  }, []);
+  const handlePointerDown = (event) => {
+    if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0))
+      return;
+    swipeStart.current = { x: event.clientX, y: event.clientY };
+    isDragging.current = false;
+  };
+  const handlePointerMove = (event) => {
+    const start = swipeStart.current;
+    if (!start) return;
+
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    if (Math.abs(deltaX) < 8 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
+
+    if (!isDragging.current) {
+      isDragging.current = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    event.preventDefault();
+  };
+  const handlePointerUp = (event) => {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    const wasDragging = isDragging.current;
+    isDragging.current = false;
+    if (!start) return;
+
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    if (!wasDragging || Math.abs(deltaX) < 40 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
+
+    suppressClickUntil.current = Date.now() + 400;
+    select((active + (deltaX < 0 ? 1 : -1) + videos.length) % videos.length);
+  };
+  const handleClickCapture = (event) => {
+    if (Date.now() < suppressClickUntil.current) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
   const loopedVideos = [...videos, ...videos, ...videos];
   return (
     <section id="hero" className="projects-page">
@@ -437,7 +537,18 @@ function Projects() {
         </div>
         <p>Ideas in motion, built with feeling.</p>
       </div>
-      <div className="carousel-viewport">
+      <div
+        ref={carouselRef}
+        className="carousel-viewport"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={() => {
+          swipeStart.current = null;
+          isDragging.current = false;
+        }}
+        onClickCapture={handleClickCapture}
+      >
         <div
           className="video-track"
           style={{ "--position": active + videos.length }}
