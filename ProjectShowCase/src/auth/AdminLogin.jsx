@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import CustomCursor from '../components/CustomCursor.jsx'
 import { signInAdmin } from '../services/authServiceAdmin.js'
 
 function AdminLogin() {
@@ -119,6 +120,7 @@ function AdminLogin() {
           </div>
         </section>
       </main>
+      <CustomCursor interactive="button,input" />
     </div>
   )
 }

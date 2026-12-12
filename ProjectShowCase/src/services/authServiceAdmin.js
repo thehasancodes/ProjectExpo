@@ -20,6 +20,14 @@ export function signInAdmin({ email, password }) {
   }
 }
 
+export function isAdminAuthenticated() {
+  try {
+    return window.localStorage.getItem(ADMIN_AUTH_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
 export function signOutAdmin() {
   try {
     window.localStorage.removeItem(ADMIN_AUTH_KEY);

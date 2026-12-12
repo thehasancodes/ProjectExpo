@@ -1,6 +1,7 @@
 import { useEffect } from "react";
-import { Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { getSession, signOut } from "../services/authService.js";
+import { isAdminAuthenticated } from "../services/authServiceAdmin.js";
 import AdminApprove from "../admin/AdminApprove.jsx";
 import AdminDashboard from "../admin/AdminDashboard.jsx";
 import AdminLogin from "../auth/AdminLogin.jsx";
@@ -14,7 +15,7 @@ const titles = {
   "/admin/login": "Practice School Admin — Login",
   "/admin/dashboard": "Practice School Admin — Dashboard",
   "/admin/approve": "Practice School Admin — Approve",
-  "/projects": "Practice School — Dashboard",
+  "/projects": "Practice School — Projects",
   "/project-detail": "Practice School — Project Detail",
   "/uploads": "Practice School — Upload Project",
   "/signup": "Practice School — Student Sign Up",
@@ -30,6 +31,13 @@ function RequireStudent({ children }) {
   }
   if (session.role !== "student") return <Navigate to="/projects" replace />;
   return children;
+}
+
+function RequireAdmin() {
+  if (!isAdminAuthenticated()) {
+    return <Navigate to="/admin/login" replace />;
+  }
+  return <Outlet />;
 }
 
 function Logout() {
@@ -69,8 +77,10 @@ export default function AppRoutes() {
     <Routes>
       <Route path="/" element={<Navigate to="/projects" replace />} />
       <Route path="/admin/login" element={<AdminLogin />} />
-      <Route path="/admin/dashboard" element={<AdminDashboard />} />
-      <Route path="/admin/approve" element={<AdminApprove />} />
+      <Route element={<RequireAdmin />}>
+        <Route path="/admin/dashboard" element={<AdminDashboard />} />
+        <Route path="/admin/approve" element={<AdminApprove />} />
+      </Route>
       <Route path="/projects" element={<Home />} />
       <Route path="/project-detail" element={<ProjectDetail />} />
       <Route path="/uploads" element={<RequireStudent><Uploads /></RequireStudent>} />

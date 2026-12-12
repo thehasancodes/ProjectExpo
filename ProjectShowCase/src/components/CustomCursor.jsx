@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import "./CustomCursor.css";
 
 // Dot + ring cursor. `interactive` is the selector that turns the ring into a
 // "link" ring; `labels` ([{ selector, text }]) enables the labelled ring used on

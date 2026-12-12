@@ -22,6 +22,20 @@
      */
     --app-type-scale: 110%;
     font-size: var(--app-type-scale);
+     --ground: var(--color-ground);
+     --ground-2: var(--color-surface);
+     --line: var(--color-line);
+     --ink: var(--color-ink);
+     --muted: var(--color-muted);
+     --accent: var(--color-accent);
+     --display: var(--font-display);
+     --mono: var(--font-mono);
+  }
+}
+
+@layer components {
+  .mono {
+     @apply font-mono text-[0.6875rem] tracking-[0.1em] uppercase;
   }
 }
 

@@ -307,7 +307,41 @@ function validateProjectState(state) {
 function getProjectState() {
   const storedState = readStoredJson(PROJECT_STATE_KEY, "project state");
   if (storedState !== null) {
-    return validateProjectState(storedState);
+    const state = validateProjectState(storedState);
+    const legacyPublished = readStoredJson(LEGACY_HOSTED_KEY, "hosted projects");
+    const storedLegacyPending = readStoredJson(LEGACY_PENDING_KEY, "pending projects");
+    const legacyPending = storedLegacyPending ?? [];
+    if (legacyPublished !== null && !Array.isArray(legacyPublished)) {
+      throw new Error("Saved hosted project data has an unexpected format.");
+    }
+    if (!Array.isArray(legacyPending)) {
+      throw new Error("Saved pending project data has an unexpected format.");
+    }
+
+    const existingProjects = [...state.published, ...state.pending, ...state.rejected];
+    const existingIds = new Set(existingProjects.map((project) => project.id));
+    const existingSlugs = new Set(existingProjects.map((project) => project.slug));
+    const newSubmissions = legacyPending.filter((project) => {
+      const status = String(project?.status || "").toLowerCase();
+      return status !== "rejected"
+        && !existingIds.has(project?.id)
+        && !existingSlugs.has(project?.slug);
+    });
+
+    if (newSubmissions.length) {
+      const usedIds = new Set(existingIds);
+      const normalizedSubmissions = normalizeLegacyList(newSubmissions, "pending", usedIds);
+      return persistProjectState({
+        ...state,
+        pending: [...normalizedSubmissions, ...state.pending],
+      });
+    }
+
+    if (legacyPublished === null || storedLegacyPending === null) {
+      return persistProjectState(state);
+    }
+
+    return state;
   }
 
   const legacyPublished =
@@ -324,13 +358,27 @@ function getProjectState() {
     rejected: [],
   };
 
-  writeProjectState(migratedState);
-  return migratedState;
+  return persistProjectState(migratedState);
 }
 
 function persistProjectState(state) {
   const validatedState = validateProjectState(state);
   writeProjectState(validatedState);
+  try {
+    window.localStorage.setItem(LEGACY_HOSTED_KEY, JSON.stringify(validatedState.published));
+    window.localStorage.setItem(
+      LEGACY_PENDING_KEY,
+      JSON.stringify([
+        ...validatedState.pending,
+        ...validatedState.rejected.map((project) => ({
+          ...project,
+          status: "Rejected",
+        })),
+      ]),
+    );
+  } catch {
+    throw new Error("Unable to sync project changes with the student and showcase views.");
+  }
   return validatedState;
 }
 
@@ -452,7 +500,11 @@ export function approvePendingProject(id) {
   };
 }
 
-export function rejectPendingProject(id) {
+export function rejectPendingProject(id, reason) {
+  if (typeof reason !== "string" || !reason.trim()) {
+    throw new Error("Enter a reason before rejecting this submission.");
+  }
+
   const state = getProjectState();
   const submission = state.pending.find((project) => project.id === id);
 
@@ -464,6 +516,7 @@ export function rejectPendingProject(id) {
     ...submission,
     status: "rejected",
     rejectedAt: new Date().toISOString(),
+    reviewFeedback: reason.trim(),
   };
   const nextState = {
     ...state,

@@ -1,0 +1,87 @@
+.cur-dot,
+.cur-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.cur-dot {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--accent, #ff4d2e);
+}
+
+.cur-ring {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  place-items: center;
+  border: 1px solid rgba(236, 235, 228, 0.55);
+  border-radius: 50%;
+  transition:
+    opacity 0.25s,
+    width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    margin 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 0.3s,
+    border-color 0.3s;
+}
+
+.cur-ring span {
+  color: var(--ground, #11120e);
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.625rem;
+  letter-spacing: 0.12em;
+  opacity: 0;
+  text-transform: uppercase;
+  transition: opacity 0.2s;
+}
+
+html.cur-on .cur-dot,
+html.cur-on .cur-ring {
+  opacity: 1;
+}
+
+.cur-ring.is-link {
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-color: var(--accent, #ff4d2e);
+  background-color: rgba(255, 77, 46, 0.12);
+}
+
+.cur-ring.is-label {
+  width: 76px;
+  height: 76px;
+  margin: -38px 0 0 -38px;
+  border-color: var(--accent, #ff4d2e);
+  background-color: var(--accent, #ff4d2e);
+}
+
+.cur-ring.is-label span {
+  opacity: 1;
+}
+
+.cur-ring.is-down {
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+}
+
+.cur-ring.is-label.is-down {
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+}
+
+html.cur-hide-native,
+html.cur-hide-native * {
+  cursor: none !important;
+}

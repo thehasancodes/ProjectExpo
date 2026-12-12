@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Sidebar from '../components/SidebarAdmin.jsx'
 import { signOutAdmin } from '../services/authServiceAdmin.js'
+import { getProjectFileUrl } from '../services/projectService.js'
 import {
   approvePendingProject,
   getApprovalData,
@@ -12,6 +13,53 @@ function getErrorMessage(error) {
   return error instanceof Error
     ? error.message
     : 'Something went wrong. Please try again.'
+}
+
+function useProjectMedia(key, fallbackUrl = '') {
+  const [url, setUrl] = useState(key ? '' : fallbackUrl)
+  const [isLoading, setIsLoading] = useState(Boolean(key))
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    let objectUrl = ''
+
+    Promise.resolve()
+      .then(() => {
+        setIsLoading(Boolean(key))
+        setError('')
+        return key ? getProjectFileUrl(key) : fallbackUrl
+      })
+      .then((resolvedUrl) => {
+        const mediaUrl = resolvedUrl || ''
+        if (active) {
+          objectUrl = key ? mediaUrl : ''
+          setUrl(mediaUrl)
+        } else if (mediaUrl.startsWith('blob:')) {
+          URL.revokeObjectURL(mediaUrl)
+        }
+      })
+      .catch((loadError) => {
+        if (active) {
+          setError(getErrorMessage(loadError))
+          setUrl(fallbackUrl)
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+      if (objectUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(objectUrl)
+      }
+    }
+  }, [fallbackUrl, key])
+
+  return { error, isLoading, setError, setUrl, url }
 }
 
 function MediaCheck({ detail, label }) {
@@ -56,6 +104,8 @@ function ExternalProjectLink({ href, children }) {
 
 function ReviewCard({ project, isProcessing, onApprove, onReject }) {
   const members = Array.isArray(project.members) ? project.members : []
+  const thumbnail = useProjectMedia(project.thumbnailKey, project.poster || '')
+  const video = useProjectMedia(project.walkthroughKey, project.videoUrl || '')
 
   return (
     <article className="grid gap-5 border border-line bg-surface p-[clamp(20px,3vw,28px)]">
@@ -75,11 +125,44 @@ function ReviewCard({ project, isProcessing, onApprove, onReject }) {
 
       <div className="grid grid-cols-[minmax(15rem,min(36vw,26.25rem))_minmax(0,1fr)] items-start gap-[22px] max-[900px]:grid-cols-1">
         <div className="grid gap-[10px]">
-          <img
-            alt={`${project.title} thumbnail`}
-            className="block aspect-video w-full border border-line bg-[#080906] object-cover"
-            src={project.poster}
-          />
+          {thumbnail.url ? (
+            <img
+              alt={`${project.title} thumbnail`}
+              className="block aspect-video w-full border border-line bg-[#080906] object-cover"
+              onError={() => {
+                thumbnail.setError('The thumbnail could not be displayed.')
+                thumbnail.setUrl('')
+              }}
+              src={thumbnail.url}
+            />
+          ) : (
+            <p className="grid aspect-video place-items-center border border-line bg-[#080906] px-3 text-xs text-muted">
+              {thumbnail.isLoading
+                ? 'Preparing thumbnail…'
+                : thumbnail.error || 'Thumbnail unavailable'}
+            </p>
+          )}
+          {video.url ? (
+            <video
+              aria-label={`${project.title} walkthrough video`}
+              className="block aspect-video w-full border border-line bg-[#080906]"
+              controls
+              onError={() => {
+                video.setError('The walkthrough video could not be played.')
+                video.setUrl('')
+              }}
+              preload="metadata"
+              src={video.url}
+            >
+              Your browser does not support video playback.
+            </video>
+          ) : (
+            <p className="border border-line bg-ground px-3 py-3 text-xs text-muted" role="status">
+              {video.isLoading
+                ? 'Preparing walkthrough preview…'
+                : video.error || 'Walkthrough video unavailable'}
+            </p>
+          )}
           <div className="grid gap-2">
             <MediaCheck detail={project.clipInfo} label="Clip" />
             <MediaCheck detail={project.videoInfo} label="Main video" />
@@ -155,6 +238,8 @@ function AdminApprove() {
   const [actionNotice, setActionNotice] = useState('')
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [processingId, setProcessingId] = useState(null)
+  const [rejectionTarget, setRejectionTarget] = useState(null)
+  const [rejectionReason, setRejectionReason] = useState('')
 
   useEffect(() => {
     let active = true
@@ -187,7 +272,7 @@ function AdminApprove() {
     setLoadAttempt((attempt) => attempt + 1)
   }
 
-  function handleDecision(project, decision) {
+  function handleDecision(project, decision, reason) {
     setActionError('')
     setActionNotice('')
     setProcessingId(project.id)
@@ -196,17 +281,27 @@ function AdminApprove() {
       const result =
         decision === 'approve'
           ? approvePendingProject(project.id)
-          : rejectPendingProject(project.id)
+          : rejectPendingProject(project.id, reason)
       setPendingProjects(result.pendingProjects)
       setActionNotice(
         decision === 'approve'
           ? `${project.title} approved and published.`
-          : `${project.title} rejected and moved to the rejection archive.`,
+          : `${project.title} rejected. The student can now review your feedback.`,
       )
+      if (decision === 'reject') {
+        setRejectionTarget(null)
+        setRejectionReason('')
+      }
     } catch (error) {
       setActionError(getErrorMessage(error))
     } finally {
       setProcessingId(null)
+    }
+  }
+
+  function requestApproval(project) {
+    if (window.confirm(`Approve and publish "${project.title}"?`)) {
+      handleDecision(project, 'approve')
     }
   }
 
@@ -296,14 +391,77 @@ function AdminApprove() {
               <ReviewCard
                 isProcessing={processingId !== null}
                 key={project.id}
-                onApprove={() => handleDecision(project, 'approve')}
-                onReject={() => handleDecision(project, 'reject')}
+                onApprove={() => requestApproval(project)}
+                onReject={() => {
+                  setActionError('')
+                  setRejectionTarget(project)
+                  setRejectionReason('')
+                }}
                 project={project}
               />
             ))}
           </div>
         )}
       </main>
+      {rejectionTarget && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4">
+          <form
+            aria-labelledby="rejection-dialog-title"
+            aria-modal="true"
+            className="grid w-full max-w-xl gap-4 border border-line bg-surface p-6 shadow-2xl"
+            onSubmit={(event) => {
+              event.preventDefault()
+              handleDecision(rejectionTarget, 'reject', rejectionReason)
+            }}
+            role="dialog"
+          >
+            <div>
+              <span className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-accent">
+                Review feedback
+              </span>
+              <h2 className="mt-1 text-xl font-medium" id="rejection-dialog-title">
+                Reject {rejectionTarget.title}
+              </h2>
+              <p className="mt-2 text-sm text-muted">
+                Provide a reason so the student knows what to address before resubmitting.
+              </p>
+            </div>
+            <label className="grid gap-2 text-sm" htmlFor="rejection-reason">
+              Rejection reason
+              <textarea
+                autoFocus
+                className="min-h-32 resize-y border border-line bg-ground px-3 py-2 text-ink outline-none focus:border-accent"
+                id="rejection-reason"
+                maxLength={2000}
+                onChange={(event) => setRejectionReason(event.target.value)}
+                required
+                value={rejectionReason}
+              />
+            </label>
+            {actionError && (
+              <p className="text-sm text-accent" role="alert">
+                {actionError}
+              </p>
+            )}
+            <div className="flex flex-wrap justify-end gap-3">
+              <button
+                className="min-h-11 border border-line px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] hover:border-accent"
+                onClick={() => setRejectionTarget(null)}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="min-h-11 bg-accent px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-ground disabled:cursor-wait disabled:opacity-60"
+                disabled={processingId !== null}
+                type="submit"
+              >
+                Confirm Rejection
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   )
 }

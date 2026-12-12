@@ -360,6 +360,10 @@ function AdminDashboard() {
       return
     }
 
+    if (!window.confirm(`Remove "${editingProject.title}" from the hosted showcase?`)) {
+      return
+    }
+
     setModalError('')
     try {
       setProjects(removePublishedProject(editingProject.id))
