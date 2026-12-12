@@ -605,6 +605,7 @@ main {
   }
   .carousel-viewport {
     margin-top: 52px;
+    touch-action: pan-y;
   }
   .video-track {
     --card-width: 82vw;
