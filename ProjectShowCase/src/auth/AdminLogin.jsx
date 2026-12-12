@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { signInAdmin } from '../services/authService.js'
+import { signInAdmin } from '../services/authServiceAdmin.js'
 
 function AdminLogin() {
   const navigate = useNavigate()

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import Sidebar from '../components/Sidebar.jsx'
-import { signOutAdmin } from '../services/authService.js'
+import Sidebar from '../components/SidebarAdmin.jsx'
+import { signOutAdmin } from '../services/authServiceAdmin.js'
 import {
   getDashboardData,
   removePublishedProject,
   updatePublishedProject,
-} from '../services/projectService.js'
+} from '../services/projectServiceAdmin.js'
 
 const fieldClass =
   'w-full border border-line bg-ground px-[13px] py-[11px] font-display text-sm text-ink outline-none focus:border-accent'

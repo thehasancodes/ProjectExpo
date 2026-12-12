@@ -1,85 +1,116 @@
-import { Link, NavLink } from 'react-router-dom'
+import Footer from "./Footer.jsx";
 
-const navigationClass =
-  'flex items-center justify-between border border-transparent px-3 py-[11px] text-[0.9375rem] font-medium transition-colors duration-200 hover:border-line hover:bg-ground/55 motion-reduce:transition-none'
-
-function Sidebar({ pendingCount, onSignOut }) {
+// Admin sidebar (Dashboard / Approve).
+export default function Sidebar({ active = "dashboard", pendingCount = 0 }) {
   return (
-    <aside className="sticky top-0 flex h-dvh flex-col justify-between border-r border-line bg-surface px-[18px] pt-[22px] pb-6 max-[900px]:static max-[900px]:h-auto max-[900px]:gap-4 max-[900px]:border-r-0 max-[900px]:border-b">
-      <div className="grid gap-7">
-        <div className="flex items-center gap-3">
-          <Link
+    <aside className="sidebar">
+      <div className="sidebar-top">
+        <div className="sidebar-header">
+          <a
+            href="/admin-approve"
+            id="notify-btn"
+            className="notify-btn"
             aria-label="Pending approvals"
-            className="relative grid size-11 shrink-0 place-items-center border border-line bg-ground text-ink transition-colors duration-200 hover:border-accent hover:text-accent motion-reduce:transition-none"
-            to="/admin/approve"
           >
-            <svg
-              aria-hidden="true"
-              className="size-[17px] fill-none stroke-current stroke-[1.8]"
-              viewBox="0 0 24 24"
-            >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
               <path d="M13.73 21a2 2 0 0 1-3.46 0" />
             </svg>
-            {pendingCount > 0 && (
-              <span className="absolute top-[6px] right-[7px] size-[7px] rounded-full bg-accent ring-2 ring-ground" />
-            )}
-          </Link>
+            <span
+              id="notify-dot"
+              className="notify-dot"
+              hidden={pendingCount === 0}
+            />
+          </a>
           <div>
-            <div className="text-base leading-[1.1] font-extrabold tracking-[-0.04em]">
-              Practice School
-            </div>
-            <div className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted">
-              Admin
-            </div>
+            <div className="brand-title">Practice School</div>
+            <div className="brand-sub mono">Admin</div>
           </div>
         </div>
-
-        <nav aria-label="Admin navigation" className="grid gap-[6px]">
-          <NavLink
-            className={({ isActive }) =>
-              `${navigationClass} ${
-                isActive
-                  ? 'border-accent bg-accent/10 text-ink'
-                  : 'text-ink'
-              }`
-            }
-            end
-            to="/admin/dashboard"
+        <nav className="sidebar-nav" aria-label="Admin navigation">
+          <a
+            href="/admin-dashboard"
+            className={"nav-item" + (active === "dashboard" ? " active" : "")}
           >
             <span>Dashboard</span>
-            <span className="font-mono text-[0.6875rem]">01</span>
-          </NavLink>
-          <NavLink
-            className={({ isActive }) =>
-              `${navigationClass} ${
-                isActive
-                  ? 'border-accent bg-accent/10 text-ink'
-                  : 'text-ink'
-              }`
-            }
-            to="/admin/approve"
+            <span className="mono">01</span>
+          </a>
+          <a
+            href="/admin-approve"
+            className={"nav-item" + (active === "approve" ? " active" : "")}
           >
             <span>Approve</span>
-            <span className="font-mono text-[0.6875rem] text-accent">
+            <span id="pending-nav-count" className="nav-count mono">
               {pendingCount}
             </span>
-          </NavLink>
+          </a>
         </nav>
       </div>
-
-      <div className="grid gap-[10px] border-t border-line pt-4">
-        <button
-          className="flex min-h-11 items-center justify-between px-1 py-2 text-left font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted transition-colors duration-200 hover:text-accent motion-reduce:transition-none"
-          onClick={onSignOut}
-          type="button"
-        >
+      <Footer className="sidebar-foot">
+        <a href="/logout" className="logout-link mono">
           <span>Sign Out</span>
-          <span aria-hidden="true">↗</span>
-        </button>
-      </div>
+          <span>↗</span>
+        </a>
+      </Footer>
     </aside>
-  )
+  );
 }
 
-export default Sidebar
+const CURTAIN_ITEMS = [
+  { id: "dashboard", idx: "01", label: "Dashboard", href: "/projects" },
+  { id: "uploads", idx: "02", label: "Uploads", href: "/uploads" },
+  { id: "profile", idx: "03", label: "Profile", href: "/profile" },
+  { id: "auth", idx: "04", label: "Log in / Sign up", href: "/signup" },
+];
+
+// Slide-out "curtain" menu on the public pages. `asButtons` renders buttons that the
+// page script routes (home); `withAuth` adds the Log in / Sign up item; children
+// fill the footer strip.
+export function CurtainSidebar({
+  active,
+  asButtons = false,
+  withAuth = false,
+  ariaLabel,
+  children,
+}) {
+  const items = withAuth ? CURTAIN_ITEMS : CURTAIN_ITEMS.slice(0, 3);
+  return (
+    <aside
+      id="curtain-sidebar"
+      className="curtain-sidebar"
+      aria-label={ariaLabel}
+      aria-hidden="true"
+    >
+      <div className="curtain-header">
+        <span className="mono">Menu</span>
+        <span className="mono" style={{ color: "var(--muted)" }}>
+          Practice School
+        </span>
+      </div>
+      <nav className="curtain-nav">
+        {items.map((item) => {
+          const cls = "curtain-item" + (active === item.id ? " active" : "");
+          const inner = (
+            <>
+              <span className="curtain-item-left">
+                <span className="curtain-item-idx mono">{item.idx}</span>
+                <span className="curtain-item-label">{item.label}</span>
+              </span>
+              <span className="mono">↗</span>
+            </>
+          );
+          return asButtons ? (
+            <button key={item.id} className={cls} data-nav={item.id}>
+              {inner}
+            </button>
+          ) : (
+            <a key={item.id} href={item.href} className={cls}>
+              {inner}
+            </a>
+          );
+        })}
+      </nav>
+      {children && <Footer className="curtain-footer mono">{children}</Footer>}
+    </aside>
+  );
+}

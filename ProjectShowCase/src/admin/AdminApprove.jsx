@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import Sidebar from '../components/Sidebar.jsx'
-import { signOutAdmin } from '../services/authService.js'
+import Sidebar from '../components/SidebarAdmin.jsx'
+import { signOutAdmin } from '../services/authServiceAdmin.js'
 import {
   approvePendingProject,
   getApprovalData,
   rejectPendingProject,
-} from '../services/projectService.js'
+} from '../services/projectServiceAdmin.js'
 
 function getErrorMessage(error) {
   return error instanceof Error

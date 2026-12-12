@@ -14,8 +14,14 @@
 
 @layer base {
   :root {
-    --admin-type-scale: 110%;
-    font-size: var(--admin-type-scale);
+    /*
+     * Global type scale for admin and student routes. Change this once (for
+     * example, to 100%, 110%, or 120%) to resize rem-based text everywhere.
+     * Keep fixed font sizes in rem; px sizes ignore this setting. In clamp(),
+     * rem bounds scale here while vw keeps the text responsive to viewport width.
+     */
+    --app-type-scale: 110%;
+    font-size: var(--app-type-scale);
   }
 }
 
