@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 
@@ -61,39 +61,6 @@ function Header() {
       </a>
       <span className="header-note mono">Independent creative practice</span>
     </header>
-  );
-}
-
-function Snowfall() {
-  const flakes = useMemo(
-    () =>
-      Array.from({ length: 56 }, (_, index) => ({
-        left: `${(index * 37) % 101}%`,
-        size: `${8 + (index % 4) * 2}px`,
-        duration: `${7 + (index % 7) * 1.6}s`,
-        delay: `${-(index % 12) * 1.3}s`,
-        drift: `${-40 + (index % 9) * 10}px`,
-        opacity: 0.65 + (index % 4) * 0.08,
-      })),
-    [],
-  );
-  return (
-    <div className="snow-layer" aria-hidden="true">
-      {flakes.map((flake, index) => (
-        <span
-          key={index}
-          className="snowflake"
-          style={{
-            "--left": flake.left,
-            "--size": flake.size,
-            "--duration": flake.duration,
-            "--delay": flake.delay,
-            "--drift": flake.drift,
-            "--flake-opacity": flake.opacity,
-          }}
-        />
-      ))}
-    </div>
   );
 }
 
@@ -485,7 +452,6 @@ function App() {
       <main>
         <Projects />
       </main>
-      <Snowfall />
       <CustomCursor />
     </>
   );
