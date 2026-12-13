@@ -4,8 +4,8 @@ import CustomCursor from "../components/CustomCursor.jsx";
 import Header from "../components/Header.jsx";
 import { demoPosterFallback } from "../demo/media.js";
 import {
+  getProjectDetail,
   getHostedProjects,
-  getProjectFileUrl,
 } from "../services/projectService.js";
 
 // Tracks listeners registered by the page script so StrictMode cleanup is complete.
@@ -115,13 +115,24 @@ function toDetailProject(project) {
   };
 }
 
-function initPage() {
+async function initPage() {
 
       let ambientAnimation;
       let scrollCueAnimation;
-      const generatedPosterUrls = [];
       // Public details read from the same published-project service as the listing.
-      const projects = getHostedProjects().map(toDetailProject);
+      let hostedProjects = [];
+      try {
+        const projectParam = new URLSearchParams(window.location.search).get("project");
+        if (projectParam) {
+          const project = await getProjectDetail(projectParam);
+          hostedProjects = project ? [project] : [];
+        } else {
+          hostedProjects = await getHostedProjects();
+        }
+      } catch (error) {
+        console.error("Unable to load published projects:", error);
+      }
+      const projects = hostedProjects.map(toDetailProject);
       if (!projects.length) {
         document.querySelector(".ambient-bg").classList.add("hidden");
         document.getElementById("video-stage").classList.add("hidden");
@@ -136,7 +147,6 @@ function initPage() {
       let isMuted = true;
       let progressPct = 28;
       let playInterval = null;
-      let activeProjectIndex = 0;
 
       function getInitialSlug() {
         try {
@@ -148,7 +158,6 @@ function initPage() {
       }
 
       function renderProject(index) {
-        activeProjectIndex = index;
         const p = projects[index];
         document.documentElement.style.setProperty("--accent", p.accent);
 
@@ -352,30 +361,10 @@ function initPage() {
       const foundIdx = projects.findIndex((p) => p.slug === slug);
       renderProject(foundIdx >= 0 ? foundIdx : 0);
 
-      projects.forEach((project, index) => {
-        if (!project.thumbnailKey) return;
-        getProjectFileUrl(project.thumbnailKey)
-          .then((url) => {
-            if (!url) return;
-            generatedPosterUrls.push(url);
-            project.poster = url;
-            if (index === activeProjectIndex) {
-              document.getElementById("player-poster").src = url;
-              document
-                .getElementById("video-stage")
-                .style.setProperty("--backdrop", `url("${url}")`);
-            }
-          })
-          .catch((error) =>
-            console.error("Unable to load project thumbnail.", error),
-          );
-      });
-
       return () => {
         clearInterval(playInterval);
         ambientAnimation?.cancel();
         scrollCueAnimation?.cancel();
-        generatedPosterUrls.forEach((url) => URL.revokeObjectURL(url));
       };
 }
 

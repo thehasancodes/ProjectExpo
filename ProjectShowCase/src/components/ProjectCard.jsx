@@ -1,13 +1,17 @@
 // Hosted-project tile used in the admin dashboard grid.
+import { demoPosterFallback } from "../demo/media.js";
+
 export default function ProjectCard({ project, index }) {
   const p = project;
   return (
     <button type="button" className="project-card" data-idx={index}>
       <div className="card-thumb">
         <img
-          data-thumb-key={p.thumbnailKey || ""}
-          src={p.poster || ""}
+          src={p.poster || demoPosterFallback}
           alt={p.title || ""}
+          onError={(event) => {
+            event.currentTarget.src = demoPosterFallback;
+          }}
         />
         <span className="hosted-badge mono">Live</span>
       </div>

@@ -12,6 +12,16 @@ export class ApiRequestError extends Error {
   }
 }
 
+let accessTokenMemory = "";
+
+export function getAccessToken() {
+  return accessTokenMemory;
+}
+
+export function setAccessToken(accessToken) {
+  accessTokenMemory = typeof accessToken === "string" ? accessToken : "";
+}
+
 function getErrorMessage(payload, statusText) {
   if (payload && typeof payload === "object" && typeof payload.message === "string") {
     return payload.message;
@@ -32,7 +42,7 @@ export async function apiRequest(path, options = {}) {
     throw new Error("API requests require a non-empty relative path.");
   }
 
-  const { body, headers: requestHeaders, ...fetchOptions } = options;
+  const { body, headers: requestHeaders, authenticated, retryOnUnauthorized = true, ...fetchOptions } = options;
   const headers = new Headers(requestHeaders);
   let requestBody = body;
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
@@ -42,14 +52,44 @@ export async function apiRequest(path, options = {}) {
     requestBody = JSON.stringify(body);
   }
 
-  const response = await fetch(
+  if (authenticated) {
+    const accessToken = getAccessToken();
+    if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  }
+
+  const makeRequest = () => fetch(
     `${API_BASE_URL}/${path.replace(/^\/+/, "")}`,
     {
       ...fetchOptions,
       headers,
+      credentials: "include",
       ...(requestBody === undefined ? {} : { body: requestBody }),
     },
   );
+  let response = await makeRequest();
+
+  if (response.status === 401 && authenticated && retryOnUnauthorized) {
+    const refreshResponse = await fetch(
+      `${API_BASE_URL}/auth/refresh`,
+      {
+        method: "POST",
+        headers: { "Origin": window.location.origin },
+        credentials: "include",
+      },
+    );
+    if (refreshResponse.ok) {
+      const refreshPayload = await refreshResponse.json();
+      const refreshedToken =
+        refreshPayload?.data?.accessToken ||
+        refreshPayload?.accessToken ||
+        "";
+      if (refreshedToken) {
+        setAccessToken(refreshedToken);
+        headers.set("Authorization", `Bearer ${refreshedToken}`);
+        response = await makeRequest();
+      }
+    }
+  }
 
   if (response.status === 204) {
     return null;

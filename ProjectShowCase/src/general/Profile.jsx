@@ -27,7 +27,7 @@ function runScript(init) {
   };
 }
 
-function initPage() {
+async function initPage() {
   const session = getSession();
   if (!session) {
     window.__go("/signup");
@@ -42,13 +42,25 @@ function initPage() {
   document.getElementById("meta-track").textContent = session.track || "Not specified";
 
   // The service owns demo/API selection; keep this page focused on rendering.
-  const submissions = getStudentProjects(session.email);
+  let submissions;
+  let loadError = "";
+  try {
+    submissions = await getStudentProjects(session.email);
+  } catch (error) {
+    submissions = [];
+    loadError = error instanceof Error ? error.message : "Unable to load submissions.";
+  }
   document.getElementById("meta-count").textContent =
     `${submissions.length} Project${submissions.length === 1 ? "" : "s"}`;
 
   const list = document.getElementById("project-list");
   list.replaceChildren();
-  if (submissions.length === 0) {
+  if (loadError) {
+    const empty = document.createElement("div");
+    empty.className = "border border-dashed border-line px-[24px] py-[24px] text-muted";
+    empty.textContent = loadError;
+    list.appendChild(empty);
+  } else if (submissions.length === 0) {
     const empty = document.createElement("div");
     empty.className = "border border-dashed border-line px-[24px] py-[24px] text-muted";
     empty.textContent = "You have not submitted any projects yet.";

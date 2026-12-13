@@ -1,5 +1,6 @@
 import { demoAccounts } from "../demo/accounts.js";
-import { assertDemoMode } from "./dataMode.js";
+import { assertDemoMode, isApiMode } from "./dataMode.js";
+import { apiRequest, setAccessToken } from "./apiClient.js";
 
 // Accounts + session data layer (localStorage).
 const ACCOUNTS_KEY = "ps_accounts";
@@ -31,12 +32,30 @@ export function getAccounts() {
 }
 
 export function getSession() {
+  if (isApiMode) {
+    const value = localStorage.getItem(SESSION_KEY);
+    return value ? JSON.parse(value) : null;
+  }
   assertDemoMode();
   const value = localStorage.getItem(SESSION_KEY);
   return value ? JSON.parse(value) : null;
 }
 
-export function signIn(email, password, role) {
+export async function signIn(email, password, role) {
+  if (isApiMode) {
+    const payload = await apiRequest("auth/login", {
+      method: "POST",
+      body: { email: email.trim().toLowerCase(), password },
+    });
+    const data = payload?.data || payload;
+    const accessToken = data?.accessToken;
+    const user = data?.user;
+    if (!accessToken || !user) throw new Error("The login response did not include a valid session.");
+    setAccessToken(accessToken);
+    const session = { ...user, role: user.role || "student" };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    return true;
+  }
   assertDemoMode();
   const account = getAccounts().find(
     (item) =>
@@ -51,7 +70,14 @@ export function signIn(email, password, role) {
   return true;
 }
 
-export function registerStudent({ name, email, password, cohort, track }) {
+export async function registerStudent({ name, email, password, cohort, track }) {
+  if (isApiMode) {
+    await apiRequest("auth/register", {
+      method: "POST",
+      body: { name: name.trim(), email: email.trim().toLowerCase(), password },
+    });
+    return { registered: true };
+  }
   assertDemoMode();
   const accounts = getAccounts();
   if (
@@ -77,7 +103,34 @@ export function registerStudent({ name, email, password, cohort, track }) {
   return { user };
 }
 
-export function signOut() {
+export async function signOut() {
+  if (isApiMode) {
+    try {
+      await apiRequest("auth/logout", { method: "POST", retryOnUnauthorized: false });
+    } finally {
+      setAccessToken("");
+      localStorage.removeItem(SESSION_KEY);
+    }
+    return;
+  }
   assertDemoMode();
   localStorage.removeItem(SESSION_KEY);
+}
+
+export async function exchangeGoogleCode(code) {
+  if (!isApiMode) throw new Error("Google sign-in is unavailable in demo mode.");
+  const payload = await apiRequest("auth/google/exchange", {
+    method: "POST",
+    body: { code },
+  });
+  const data = payload?.data || payload;
+  const accessToken = data?.accessToken;
+  const user = data?.user;
+  if (!accessToken || !user) {
+    throw new Error("Google sign-in did not return a valid session.");
+  }
+  setAccessToken(accessToken);
+  const session = { ...user, role: user.role || "student" };
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  return session;
 }
