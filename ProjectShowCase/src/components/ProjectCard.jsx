@@ -4,7 +4,11 @@ export default function ProjectCard({ project, index }) {
   return (
     <button type="button" className="project-card" data-idx={index}>
       <div className="card-thumb">
-        <img data-thumb-key={p.thumbnailKey || ""} src={p.poster || ""} alt={p.title || ""} />
+        <img
+          data-thumb-key={p.thumbnailKey || ""}
+          src={p.poster || ""}
+          alt={p.title || ""}
+        />
         <span className="hosted-badge mono">Live</span>
       </div>
       <div className="card-body">
@@ -17,8 +21,10 @@ export default function ProjectCard({ project, index }) {
           <p className="card-headline">{p.headline || ""}</p>
         </div>
         <div className="card-foot mono">
-          <span style={{ color: "var(--muted)" }}>{(p.liveUrl || "No hosted link").replace(/^https?:\/\//, "")}</span>
-          <span className="card-edit-cta">View / Edit ↗</span>
+          <span style={{ color: "var(--muted)" }}>
+            {(p.liveUrl || "No hosted link").replace(/^https?:\/\//, "")}
+          </span>
+          <span className="card-view-cta"> View ↗</span>
         </div>
       </div>
     </button>

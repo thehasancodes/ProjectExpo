@@ -27,10 +27,7 @@ function Sidebar({ pendingCount, onSignOut }) {
           </Link>
           <div>
             <div className="text-base leading-[1.1] font-extrabold tracking-[-0.04em]">
-              Practice School
-            </div>
-            <div className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted">
-              Admin
+              ADMINISTRATOR
             </div>
           </div>
         </div>

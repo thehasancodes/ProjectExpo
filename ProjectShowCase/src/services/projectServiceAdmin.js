@@ -390,48 +390,6 @@ export function submitPendingProject(project) {
   return savedState.pending.find((item) => item.id === submission.id);
 }
 
-export function updatePublishedProject(id, updates) {
-  const state = getProjectState();
-  const existingProject = state.published.find((project) => project.id === id);
-
-  if (!existingProject) {
-    throw new Error("This project is no longer hosted. Reload the dashboard.");
-  }
-
-  const updatedProject = {
-    ...existingProject,
-    ...updates,
-    id: existingProject.id,
-    slug: existingProject.slug,
-    status: "published",
-  };
-
-  if (!isPublishedProject(updatedProject)) {
-    throw new Error("Project details are incomplete or invalid.");
-  }
-
-  const nextState = {
-    ...state,
-    published: state.published.map((project) =>
-      project.id === id ? updatedProject : project,
-    ),
-  };
-  return persistProjectState(nextState).published.map(cloneProject);
-}
-
-export function removePublishedProject(id) {
-  const state = getProjectState();
-  const published = state.published.filter((project) => project.id !== id);
-
-  if (published.length === state.published.length) {
-    throw new Error("This project is no longer hosted. Reload the dashboard.");
-  }
-
-  return persistProjectState({ ...state, published }).published.map(
-    cloneProject,
-  );
-}
-
 function toPublishedProject(submission) {
   const firstMember = submission.members?.[0];
   return {

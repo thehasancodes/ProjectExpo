@@ -1,31 +1,31 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import CustomCursor from '../components/CustomCursor.jsx'
-import { signInAdmin } from '../services/authServiceAdmin.js'
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import CustomCursor from "../components/CustomCursor.jsx";
+import { signInAdmin } from "../services/authServiceAdmin.js";
 
 // Replace the demo sign-in service with the admin auth API when its contract exists.
 function AdminLogin() {
-  const navigate = useNavigate()
-  const [error, setError] = useState('')
+  const navigate = useNavigate();
+  const [error, setError] = useState("");
 
   function handleSubmit(event) {
-    event.preventDefault()
-    setError('')
+    event.preventDefault();
+    setError("");
 
-    const formData = new FormData(event.currentTarget)
+    const formData = new FormData(event.currentTarget);
 
     try {
       signInAdmin({
-        email: formData.get('email'),
-        password: formData.get('password'),
-      })
-      navigate('/admin/dashboard')
+        email: formData.get("email"),
+        password: formData.get("password"),
+      });
+      navigate("/admin/dashboard");
     } catch (submitError) {
       setError(
         submitError instanceof Error
           ? submitError.message
-          : 'Unable to sign in. Please try again.',
-      )
+          : "Unable to sign in. Please try again.",
+      );
     }
   }
 
@@ -58,7 +58,7 @@ function AdminLogin() {
             </h1>
             <p className="text-[0.9375rem] text-muted">
               Sign in with your Practice School administrator credentials to
-              manage hosted projects and review pending student submissions.
+              view published projects and review pending student submissions.
             </p>
           </div>
 
@@ -123,7 +123,7 @@ function AdminLogin() {
       </main>
       <CustomCursor interactive="button,input" />
     </div>
-  )
+  );
 }
 
-export default AdminLogin
+export default AdminLogin;
