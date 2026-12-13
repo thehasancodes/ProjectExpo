@@ -380,9 +380,9 @@ export default function ProjectDetail() {
       >
         <a
           href="/projects"
-          className="inline-flex items-center gap-[8px] border border-[rgba(236,235,228,0.2)] bg-[rgba(17,18,14,0.55)] px-[14px] py-[8px] font-mono text-[0.6875rem] tracking-[0.1em] text-ink uppercase transition-[border-color,color,transform] duration-200 hover:-translate-x-[2px] hover:border-accent hover:text-accent"
+          className="inline-flex min-h-11 items-center gap-[8px] border border-[rgba(236,235,228,0.2)] bg-[rgba(17,18,14,0.55)] px-[14px] py-[8px] font-mono text-[0.6875rem] tracking-[0.1em] text-ink uppercase transition-[border-color,color,transform] duration-200 hover:-translate-x-[2px] hover:border-accent hover:text-accent max-[400px]:px-[10px]"
         >
-          &larr; Back to Projects
+          &larr; Projects
         </a>
       </Header>
 

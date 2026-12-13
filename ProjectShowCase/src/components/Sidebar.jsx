@@ -60,20 +60,17 @@ const CURTAIN_ITEMS = [
   { id: "dashboard", idx: "01", label: "Dashboard", href: "/projects" },
   { id: "uploads", idx: "02", label: "Uploads", href: "/uploads" },
   { id: "profile", idx: "03", label: "Profile", href: "/profile" },
-  { id: "auth", idx: "04", label: "Log in / Sign up", href: "/signup" },
 ];
 
 // Slide-out "curtain" menu on the public pages. `asButtons` renders buttons that the
-// page script routes (home); `withAuth` adds the Log in / Sign up item; children
-// fill the footer strip.
+// page script routes (home); children fill the footer strip.
 export function CurtainSidebar({
   active,
   asButtons = false,
-  withAuth = false,
   ariaLabel,
   children,
 }) {
-  const items = withAuth ? CURTAIN_ITEMS : CURTAIN_ITEMS.slice(0, 3);
+  const items = CURTAIN_ITEMS;
   return (
     <aside
       id="curtain-sidebar"

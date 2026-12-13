@@ -1,4 +1,4 @@
-// Small footer strip used inside cards and panels (login, signup, curtain menu).
+// Small footer strip used inside cards, sign-in panels, and the curtain menu.
 export default function Footer({ className, children, ...rest }) {
   return (
     <div className={className} {...rest}>

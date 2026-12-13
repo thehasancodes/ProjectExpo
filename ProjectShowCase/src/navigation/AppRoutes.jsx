@@ -5,7 +5,7 @@ import { isAdminAuthenticated } from "../services/authServiceAdmin.js";
 import AdminApprove from "../admin/AdminApprove.jsx";
 import AdminDashboard from "../admin/AdminDashboard.jsx";
 import AdminLogin from "../auth/AdminLogin.jsx";
-import Signup from "../auth/Signup.jsx";
+import SignIn from "../auth/SignIn.jsx";
 import Home from "../general/Home.jsx";
 import ProjectDetail from "../general/ProjectDetail.jsx";
 import Uploads from "../general/Uploads.jsx";
@@ -18,7 +18,8 @@ const titles = {
   "/projects": "Practice School — Projects",
   "/project-detail": "Practice School — Project Detail",
   "/uploads": "Practice School — Upload Project",
-  "/signup": "Practice School — Student Sign Up",
+  "/login": "Practice School — Sign In",
+  "/signup": "Practice School — Sign In",
   "/profile": "Practice School — Profile",
 };
 
@@ -29,10 +30,15 @@ function RequireStudent({ children }) {
   const { pathname } = useLocation();
 
   if (!session) {
-    return <Navigate to={`/signup?next=${encodeURIComponent(pathname)}`} replace />;
+    return <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />;
   }
   if (session.role !== "student") return <Navigate to="/projects" replace />;
   return children;
+}
+
+function LegacySignupRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: "/login", search, hash }} replace />;
 }
 
 function RequireAdmin() {
@@ -86,7 +92,8 @@ export default function AppRoutes() {
       <Route path="/projects" element={<Home />} />
       <Route path="/project-detail" element={<ProjectDetail />} />
       <Route path="/uploads" element={<RequireStudent><Uploads /></RequireStudent>} />
-      <Route path="/signup" element={<Signup />} />
+      <Route path="/login" element={<SignIn />} />
+      <Route path="/signup" element={<LegacySignupRedirect />} />
       <Route path="/profile" element={<RequireStudent><Profile /></RequireStudent>} />
       <Route path="/logout" element={<Logout />} />
       <Route path="*" element={<Navigate to="/projects" replace />} />

@@ -1,45 +1,45 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import CustomCursor from '../components/CustomCursor.jsx'
-import { signInAdmin } from '../services/authServiceAdmin.js'
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import CustomCursor from "../components/CustomCursor.jsx";
+import { signInAdmin } from "../services/authServiceAdmin.js";
 
 // Replace the demo sign-in service with the admin auth API when its contract exists.
 function AdminLogin() {
-  const navigate = useNavigate()
-  const [error, setError] = useState('')
+  const navigate = useNavigate();
+  const [error, setError] = useState("");
 
   function handleSubmit(event) {
-    event.preventDefault()
-    setError('')
+    event.preventDefault();
+    setError("");
 
-    const formData = new FormData(event.currentTarget)
+    const formData = new FormData(event.currentTarget);
 
     try {
       signInAdmin({
-        email: formData.get('email'),
-        password: formData.get('password'),
-      })
-      navigate('/admin/dashboard')
+        email: formData.get("email"),
+        password: formData.get("password"),
+      });
+      navigate("/admin/dashboard");
     } catch (submitError) {
       setError(
         submitError instanceof Error
           ? submitError.message
-          : 'Unable to sign in. Please try again.',
-      )
+          : "Unable to sign in. Please try again.",
+      );
     }
   }
 
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr] bg-ground font-display text-[1.0625rem] leading-[1.5] text-ink antialiased">
-      <header className="flex items-center justify-between gap-4 px-[clamp(20px,5vw,72px)] py-6">
-        <div className="flex items-center gap-[11px] text-xl font-extrabold tracking-[-0.04em]">
+      <header className="flex items-center justify-between gap-4 px-[clamp(20px,5vw,72px)] py-6 max-[380px]:gap-2">
+        <div className="flex items-center gap-[11px] text-xl font-extrabold tracking-[-0.04em] max-[380px]:text-[1.125rem]">
           <span
             aria-hidden="true"
             className="size-[13px] rotate-45 bg-accent"
           />
           <span>Practice School</span>
         </div>
-        <span className="border border-line bg-surface px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted">
+        <span className="border border-line bg-surface px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted max-[380px]:px-2 max-[380px]:text-[0.625rem]">
           Admin Portal
         </span>
       </header>
@@ -58,7 +58,7 @@ function AdminLogin() {
             </h1>
             <p className="text-[0.9375rem] text-muted">
               Sign in with your Practice School administrator credentials to
-              manage hosted projects and review pending student submissions.
+              view published projects and review pending student submissions.
             </p>
           </div>
 
@@ -123,7 +123,7 @@ function AdminLogin() {
       </main>
       <CustomCursor interactive="button,input" />
     </div>
-  )
+  );
 }
 
-export default AdminLogin
+export default AdminLogin;
