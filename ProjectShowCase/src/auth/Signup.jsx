@@ -3,7 +3,7 @@ import Button from "../components/Button.jsx";
 import CustomCursor from "../components/CustomCursor.jsx";
 import Footer from "../components/Footer.jsx";
 import Header from "../components/Header.jsx";
-import { registerStudent, signIn } from "../services/authService.js";
+import { exchangeGoogleCode, registerStudent, signIn } from "../services/authService.js";
 
 // This page uses the demo auth adapter until the backend auth contract is ready.
 // Tracks listeners registered by the page script so StrictMode cleanup is complete.
@@ -49,6 +49,15 @@ function initPage() {
     errorEl.hidden = !message;
   }
 
+  const googleCode = new URLSearchParams(window.location.search).get("code");
+  if (googleCode) {
+    exchangeGoogleCode(googleCode)
+      .then(() => window.__go("/projects"))
+      .catch((error) =>
+        showError(error instanceof Error ? error.message : "Google sign-in could not be completed."),
+      );
+  }
+
   function setMode(nextMode) {
     mode = nextMode;
     const isLogin = mode === "login";
@@ -66,7 +75,7 @@ function initPage() {
     fieldCohort.hidden = isLogin;
     inputName.required = !isLogin;
     inputCohort.required = !isLogin;
-    inputPassword.minLength = isLogin ? 0 : 8;
+    inputPassword.minLength = isLogin ? 0 : 12;
     authEyebrow.textContent = isLogin ? "Student Login" : "Student Registration";
     authTitle.textContent = isLogin ? "Welcome back." : "Sign up.";
     authDesc.textContent = isLogin
@@ -91,7 +100,7 @@ function initPage() {
     setMode(mode === "login" ? "signup" : "login");
   });
 
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
     showError("");
     try {
@@ -104,11 +113,16 @@ function initPage() {
           cohort: cohort.trim(),
           track: trackParts.join("·").trim() || "Not specified",
         });
-        if (result.error) {
-          showError(result.error);
+        const registration = await result;
+        if (registration.error) {
+          showError(registration.error);
           return;
         }
-      } else if (!signIn(inputEmail.value, inputPassword.value, "student")) {
+        showError("Registration received. Check your email to verify the account before logging in.");
+        setMode("login");
+        inputPassword.value = "";
+        return;
+      } else if (!(await signIn(inputEmail.value, inputPassword.value, "student"))) {
         showError("Email or password is incorrect. Check your details and try again.");
         return;
       }
@@ -222,7 +236,7 @@ export default function Signup() {
                 className="w-full border border-line bg-ground px-[15px] py-[13px] font-display text-[0.9375rem] text-ink outline-none transition-colors duration-200 placeholder:text-[#6d6d64] focus:border-accent"
                 type="password"
                 required
-                placeholder="Create a password (min 8 characters)"
+                placeholder="Create a password (min 12 characters)"
               />
             </div>
 

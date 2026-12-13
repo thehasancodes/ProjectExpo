@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Sidebar from '../components/SidebarAdmin.jsx'
+import { demoPosterFallback } from '../demo/media.js'
 import { signOutAdmin } from '../services/authServiceAdmin.js'
 import { getProjectFileUrl } from '../services/projectService.js'
 import {
@@ -105,7 +106,6 @@ function ExternalProjectLink({ href, children }) {
 
 function ReviewCard({ project, isProcessing, onApprove, onReject }) {
   const members = Array.isArray(project.members) ? project.members : []
-  const thumbnail = useProjectMedia(project.thumbnailKey, project.poster || '')
   const video = useProjectMedia(project.walkthroughKey, project.videoUrl || '')
 
   return (
@@ -126,23 +126,6 @@ function ReviewCard({ project, isProcessing, onApprove, onReject }) {
 
       <div className="grid grid-cols-[minmax(15rem,min(36vw,26.25rem))_minmax(0,1fr)] items-start gap-[22px] max-[900px]:grid-cols-1">
         <div className="grid gap-[10px]">
-          {thumbnail.url ? (
-            <img
-              alt={`${project.title} thumbnail`}
-              className="block aspect-video w-full border border-line bg-[#080906] object-cover"
-              onError={() => {
-                thumbnail.setError('The thumbnail could not be displayed.')
-                thumbnail.setUrl('')
-              }}
-              src={thumbnail.url}
-            />
-          ) : (
-            <p className="grid aspect-video place-items-center border border-line bg-[#080906] px-3 text-xs text-muted">
-              {thumbnail.isLoading
-                ? 'Preparing thumbnail…'
-                : thumbnail.error || 'Thumbnail unavailable'}
-            </p>
-          )}
           {video.url ? (
             <video
               aria-label={`${project.title} walkthrough video`}
@@ -157,17 +140,31 @@ function ReviewCard({ project, isProcessing, onApprove, onReject }) {
             >
               Your browser does not support video playback.
             </video>
+          ) : project.poster ? (
+            <div className="relative">
+              <img
+                alt={`${project.title} poster`}
+                className="block aspect-video w-full border border-line bg-[#080906] object-cover"
+                onError={(event) => {
+                  event.currentTarget.src = demoPosterFallback
+                }}
+                src={project.poster}
+              />
+              <p className="absolute inset-x-0 bottom-0 bg-ground/85 px-3 py-2 text-xs text-muted" role="status">
+                {video.isLoading
+                  ? 'Preparing walkthrough preview…'
+                  : video.error || 'Walkthrough video unavailable'}
+              </p>
+            </div>
           ) : (
-            <p className="border border-line bg-ground px-3 py-3 text-xs text-muted" role="status">
+            <p className="grid aspect-video place-items-center border border-line bg-ground px-3 py-3 text-xs text-muted" role="status">
               {video.isLoading
                 ? 'Preparing walkthrough preview…'
                 : video.error || 'Walkthrough video unavailable'}
             </p>
           )}
           <div className="grid gap-2">
-            <MediaCheck detail={project.clipInfo} label="Clip" />
             <MediaCheck detail={project.videoInfo} label="Main video" />
-            <MediaCheck detail={project.thumbInfo} label="Thumbnail" />
           </div>
         </div>
 
@@ -333,8 +330,8 @@ function AdminApprove() {
               Pending Approvals
             </h1>
             <p className="mt-2 text-[0.9375rem] text-muted">
-              Inspect submitted walkthroughs, 15-second clips, thumbnails,
-              links, and team pairs before publishing to the showcase.
+              Review the main walkthrough video, links, and team members before
+              publishing submissions to the showcase.
             </p>
           </div>
           <span className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-accent">

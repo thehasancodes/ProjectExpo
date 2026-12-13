@@ -35,7 +35,7 @@ function runScript(init) {
   };
 }
 
-function initPage() {
+async function initPage() {
 
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       // The service supplies the shared demo/API data source for this page.
@@ -50,7 +50,13 @@ function initPage() {
           return "#";
         }
       };
-      const videos = getHostedProjects().map((project) => {
+      let hostedProjects = [];
+      try {
+        hostedProjects = await getHostedProjects();
+      } catch (error) {
+        console.error("Unable to load published projects:", error);
+      }
+      const videos = hostedProjects.map((project) => {
         const members = Array.isArray(project.members) ? project.members : [];
         const lead =
           project.leadProfile ||
@@ -75,7 +81,6 @@ function initPage() {
           title: escapeHtml(project.title),
           category: escapeHtml(project.category || "Student Project"),
           poster: escapeHtml(project.poster || EMPTY_POSTER),
-          thumbnailKey: escapeHtml(project.thumbnailKey),
           walkthroughKey: escapeHtml(project.walkthroughKey),
           github: safeWebUrl(project.github),
           githubLabel: escapeHtml(project.githubLabel || (project.github || "Repository not provided").replace(/^https?:\/\//, "")),
@@ -258,7 +263,7 @@ function initPage() {
         track.replaceChildren();
         dotsContainer.replaceChildren();
 
-        let active = 0;
+        let position = videos.length; // continuous slot index; never wraps, so the track always slides forward/backward
         let openIndex = null;
         let timer = null;
         let swipeStart = null;
@@ -279,12 +284,12 @@ function initPage() {
           return;
         }
 
-        const loopedVideos = [...videos, ...videos, ...videos];
+        const n = videos.length;
+        const mod = (value) => ((value % n) + n) % n;
         const cardElements = [];
         const dotElements = [];
 
-        loopedVideos.forEach((video, index) => {
-          const logicalIndex = index % videos.length;
+        videos.forEach((video, index) => {
           const card = document.createElement("div");
           card.className =
             "video-card group relative z-0 flex-[0_0_var(--card-width)] text-left opacity-[0.34] max-[700px]:opacity-[0.2] scale-[0.82] origin-top transition-[opacity,transform] duration-[600ms]";
@@ -295,12 +300,12 @@ function initPage() {
 
           card.innerHTML = `
             <div class="video-frame relative aspect-video overflow-hidden bg-[linear-gradient(135deg,#25261f,var(--accent))] shadow-[0_16px_70px_rgba(0,0,0,0.28)]">
-              <img class="video-poster block size-full object-cover saturate-[0.72] contrast-[1.05] transition-[filter_450ms,transform_700ms] group-hover:saturate-[0.95] group-hover:contrast-[1.08] group-hover:scale-[1.025]" data-thumb-key="${video.thumbnailKey}" src="${video.poster}" alt="${video.title}" />
+              <img class="video-poster block size-full object-cover saturate-[0.72] contrast-[1.05] transition-[filter_450ms,transform_700ms] group-hover:saturate-[0.95] group-hover:contrast-[1.08] group-hover:scale-[1.025]" src="${video.poster}" alt="${video.title}" loading="lazy" />
               <span class="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.08),transparent_50%,rgba(0,0,0,0.35))]"></span>
               <span class="play-mark absolute right-[20px] bottom-[18px] z-[1] grid size-[48px] place-items-center rounded-full border border-[rgba(255,255,255,0.55)] text-[1.375rem] transition-[background-color,color,transform] duration-[250ms] group-hover:rotate-45 group-hover:bg-ink group-hover:text-ground">↗</span>
             </div>
             <div class="video-meta grid grid-cols-2 gap-[8px] pt-[15px]">
-              <span class="mono">0${logicalIndex + 1} / ${String(videos.length).padStart(2, "0")}</span>
+              <span class="mono">0${index + 1} / ${String(videos.length).padStart(2, "0")}</span>
               <span class="mono text-right text-accent">${video.category}</span>
               <h2 class="col-span-full text-[clamp(1.75rem,3.5vw,3.25rem)] leading-[0.95] font-medium tracking-[-0.06em]">${video.title}</h2>
               <a
@@ -318,16 +323,16 @@ function initPage() {
             </div>
           `;
 
-          card.addEventListener("click", () => openModal(logicalIndex));
+          card.addEventListener("click", () => openModal(index));
           card.addEventListener("keydown", (e) => {
-            if (e.key === "Enter") openModal(logicalIndex);
+            if (e.key === "Enter") openModal(index);
           });
           const gh = card.querySelector(".github-link");
           gh.addEventListener("click", (e) => e.stopPropagation());
 
           track.appendChild(card);
-          cardElements.push({ card, logicalIndex, index });
           const image = card.querySelector(".video-poster");
+          cardElements.push({ card, image, index, slot: index });
           image.addEventListener(
             "error",
             () => {
@@ -335,11 +340,6 @@ function initPage() {
             },
             { once: true },
           );
-          if (video.thumbnailKey) {
-            getProjectFileUrl(video.thumbnailKey).then((url) => {
-              if (url) image.src = url;
-            }).catch((error) => console.error("Unable to load project thumbnail.", error));
-          }
         });
 
         videos.forEach((video, index) => {
@@ -351,40 +351,84 @@ function initPage() {
           dotElements.push(dot);
         });
 
+        const getActive = () => mod(position);
+
+        // Card width + gap: moving a card one full lap along the track shifts it by n * step.
+        let step = 0;
+        function measure() {
+          const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+          step = cardElements[0].card.offsetWidth + gap;
+        }
+
+        function shiftCard(c) {
+          c.card.style.translate = c.slot === c.index ? "" : `${(c.slot - c.index) * step}px 0`;
+        }
+
+        // Each card sits on the slot nearest the centre (slot = index + k * n), so the list wraps
+        // around. Big lists only move a card when its new slot is a few slots from the centre
+        // (still off-screen), so cards never pop in or out of view. Small lists always use the nearest slot.
+        const REACH = n >= 10 ? 4 : Infinity;
+        function placeCards() {
+          cardElements.forEach((c) => {
+            const nearest = c.index + Math.round((position - c.index) / n) * n;
+            if (nearest !== c.slot && Math.abs(nearest - position) <= REACH) {
+              c.slot = nearest;
+              shiftCard(c);
+            }
+          });
+        }
+
+        function setCardState({ card }, isActive) {
+          card.classList.toggle("opacity-[0.34]", !isActive);
+          card.classList.toggle("max-[700px]:opacity-[0.2]", !isActive);
+          card.classList.toggle("scale-[0.82]", !isActive);
+          card.classList.toggle("opacity-100", isActive);
+          card.classList.toggle("scale-100", isActive);
+          const poster = card.querySelector(".video-poster");
+          poster.classList.toggle("saturate-[0.72]", !isActive);
+          poster.classList.toggle("contrast-[1.05]", !isActive);
+          poster.classList.toggle("saturate-[0.95]", isActive);
+          poster.classList.toggle("contrast-[1.08]", isActive);
+          poster.classList.toggle("scale-[1.025]", isActive);
+        }
+
+        function setDotState(dot, isActive) {
+          dot.classList.toggle("w-[28px]", isActive);
+          dot.classList.toggle("rounded-[10px]", isActive);
+          dot.classList.toggle("bg-accent", isActive);
+        }
+
+        let lit = -1;
         function renderActive() {
-          track.style.setProperty("--position", String(active + videos.length));
-          cardElements.forEach(({ card, logicalIndex, index }) => {
-            const isActive =
-              logicalIndex === active && index === active + videos.length;
-            card.classList.toggle("opacity-[0.34]", !isActive);
-            card.classList.toggle("max-[700px]:opacity-[0.2]", !isActive);
-            card.classList.toggle("scale-[0.82]", !isActive);
-            card.classList.toggle("opacity-100", isActive);
-            card.classList.toggle("scale-100", isActive);
-            const poster = card.querySelector(".video-poster");
-            poster.classList.toggle("saturate-[0.72]", !isActive);
-            poster.classList.toggle("contrast-[1.05]", !isActive);
-            poster.classList.toggle("saturate-[0.95]", isActive);
-            poster.classList.toggle("contrast-[1.08]", isActive);
-            poster.classList.toggle("scale-[1.025]", isActive);
-          });
-          dotElements.forEach((dot, idx) => {
-            dot.classList.toggle("w-[28px]", idx === active);
-            dot.classList.toggle("rounded-[10px]", idx === active);
-            dot.classList.toggle("bg-accent", idx === active);
-          });
+          const active = getActive();
+          placeCards();
+          track.style.setProperty("--position", String(position));
+          if (active !== lit) {
+            if (lit >= 0) {
+              setCardState(cardElements[lit], false);
+              setDotState(dotElements[lit], false);
+            }
+            setCardState(cardElements[active], true);
+            setDotState(dotElements[active], true);
+            lit = active;
+          }
+        }
+
+        function move(delta) {
+          if (n < 2) return;
+          position += delta;
+          renderActive();
         }
 
         function resetTimer() {
           clearInterval(timer);
-          timer = setInterval(() => {
-            active = (active + 1) % videos.length;
-            renderActive();
-          }, 5000);
+          timer = setInterval(() => move(1), 5000);
         }
 
         function select(index) {
-          active = index;
+          let delta = mod(index - position);
+          if (delta > n / 2) delta -= n; // take the shorter way round
+          position += delta;
           renderActive();
           resetTimer();
         }
@@ -572,7 +616,8 @@ function initPage() {
             gestureHandled = true;
             const direction = accumulatedDelta > 0 ? 1 : -1;
             accumulatedDelta = 0;
-            select((active + direction + videos.length) % videos.length);
+            move(direction);
+            resetTimer();
           },
           { passive: false },
         );
@@ -614,7 +659,8 @@ function initPage() {
           )
             return;
           suppressClickUntil = Date.now() + 400;
-          select((active + (deltaX < 0 ? 1 : -1) + videos.length) % videos.length);
+          move(deltaX < 0 ? 1 : -1);
+          resetTimer();
         });
         viewport.addEventListener("pointercancel", () => {
           swipeStart = null;
@@ -631,6 +677,12 @@ function initPage() {
           true,
         );
 
+        window.addEventListener("resize", () => {
+          measure();
+          cardElements.forEach(shiftCard);
+        });
+
+        measure();
         renderActive();
         resetTimer();
       })();
@@ -767,7 +819,7 @@ export default function Home() {
         className="projects-page flex min-h-screen flex-col justify-center overflow-hidden pt-[122px] pb-[36px] max-[700px]:justify-start max-[700px]:pt-[105px]"
       >
         <div className="projects-heading relative z-[2] -translate-y-[14px] px-[clamp(20px,5vw,72px)] transition-[filter,transform] duration-[400ms] ease-in-out">
-          <span className="mono text-accent"> Practice School</span>
+          <span className="mono text-accent"> Our</span>
           <div className="flex items-baseline gap-[clamp(12px,2.4vw,36px)] max-[700px]:gap-[10px]">
             <h1 className="mt-[20px] mb-[18px] text-[clamp(3.75rem,12vw,11.25rem)] leading-[0.82] font-semibold tracking-[-0.045em] after:content-none max-[700px]:mt-[18px] max-[700px]:mb-[14px] max-[700px]:text-[19vw]">
               Projects<span className="text-accent">.</span>

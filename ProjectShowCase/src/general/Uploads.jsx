@@ -30,7 +30,6 @@ function runScript(init) {
 
 function initPage() {
   const MAX_VIDEO_BYTES = 30 * 1024 * 1024;
-  const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
   const uploadForm = document.getElementById("upload-form");
   const reviewBanner = document.getElementById("review-banner");
   const errorEl = document.getElementById("project-submit-error");
@@ -49,23 +48,6 @@ function initPage() {
     errorEl.classList.toggle("hidden", !message);
   }
 
-  function videoDuration(file) {
-    return new Promise((resolve, reject) => {
-      const video = document.createElement("video");
-      const url = URL.createObjectURL(file);
-      video.preload = "metadata";
-      video.onloadedmetadata = () => {
-        URL.revokeObjectURL(url);
-        resolve(video.duration);
-      };
-      video.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error("Unable to read the video file."));
-      };
-      video.src = url;
-    });
-  }
-
   function initUploadSlot(dropzone) {
     const field = dropzone.closest(".field");
     const slot = dropzone.dataset.slot;
@@ -79,27 +61,9 @@ function initPage() {
     async function handleFile(file) {
       if (!file) return;
       showFileError(errorEl, "");
-      if (slot === "thumbnail") {
-        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > MAX_IMAGE_BYTES) {
-          showFileError(errorEl, "Upload a JPG, PNG, or WebP image under 5 MB.");
-          return;
-        }
-      } else {
-        if (!file.type.startsWith("video/") || file.size > MAX_VIDEO_BYTES) {
-          showFileError(errorEl, "Upload a video file under 30 MB.");
-          return;
-        }
-        if (slot === "preview") {
-          try {
-            if (await videoDuration(file) > 15) {
-              showFileError(errorEl, "The highlight clip must be 15 seconds or shorter.");
-              return;
-            }
-          } catch (error) {
-            showFileError(errorEl, error.message);
-            return;
-          }
-        }
+      if (!file.type.startsWith("video/") || file.size > MAX_VIDEO_BYTES) {
+        showFileError(errorEl, "Upload a video file under 30 MB.");
+        return;
       }
 
       selectedFiles[slot] = file;
@@ -189,27 +153,32 @@ function initPage() {
     submitButton.disabled = true;
     try {
       const fileKeys = {};
-      for (const slot of ["preview", "main", "thumbnail"]) {
-        if (selectedFiles[slot]) fileKeys[slot] = await saveProjectFile(selectedFiles[slot]);
+      if (selectedFiles.main) {
+        fileKeys.main = await saveProjectFile(selectedFiles.main);
       }
       const members = Array.from(membersRepeater.querySelectorAll(".member-pair-row")).map((row) => ({
         name: row.querySelector(".member-name-input").value.trim(),
         email: row.querySelector(".member-email-input").value.trim().toLowerCase(),
       }));
-      submitProject({
+      await submitProject({
         title: document.getElementById("project-name").value.trim(),
         headline: document.getElementById("project-name").value.trim(),
-        category: document.getElementById("project-category").value.trim(),
+        category: "Student Project",
         description: document.getElementById("project-desc").value.trim(),
         github,
         liveUrl,
         stack: document.getElementById("project-stack").value.trim(),
+        technologyStack: document.getElementById("project-stack").value
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean),
+        githubUrl: github,
+        hostedUrl: liveUrl,
+        collaborators: members,
         members,
         submittedBy: session.email,
         submittedByName: session.name,
-        thumbnailKey: fileKeys.thumbnail || "",
         walkthroughKey: fileKeys.main || "",
-        clipKey: fileKeys.preview || "",
         fileNames: Object.fromEntries(Object.entries(selectedFiles).map(([key, file]) => [key, file.name])),
         poster: "",
       });
@@ -351,13 +320,7 @@ export default function Uploads() {
           </div>
 
           <div className="grid grid-cols-1 gap-[20px] min-[721px]:grid-cols-2">
-            <div className="grid gap-[8px]">
-              <div className="flex items-baseline justify-between gap-[12px]">
-                <label htmlFor="project-category" className="text-[0.875rem] font-medium">Category</label>
-                <span className="mono text-[0.625rem] text-muted">Required</span>
-              </div>
-              <input id="project-category" className="w-full border border-line bg-surface px-[16px] py-[13px] text-[0.9375rem] text-ink outline-none transition-colors placeholder:text-[#6d6d64] focus:border-accent focus:bg-[#1f201a]" type="text" required placeholder="e.g. Education, Productivity" />
-            </div>
+
             <div className="grid gap-[8px]">
               <div className="flex items-baseline justify-between gap-[12px]">
                 <label htmlFor="project-stack" className="text-[0.875rem] font-medium">Tech Stack</label>
@@ -365,18 +328,19 @@ export default function Uploads() {
               </div>
               <input id="project-stack" className="w-full border border-line bg-surface px-[16px] py-[13px] text-[0.9375rem] text-ink outline-none transition-colors placeholder:text-[#6d6d64] focus:border-accent focus:bg-[#1f201a]" type="text" placeholder="e.g. React, Node.js, PostgreSQL" />
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 gap-[20px] min-[721px]:grid-cols-2">
-            <div className="grid gap-[8px]">
+             <div className="grid gap-[8px]">
               <div className="flex items-baseline justify-between gap-[12px]">
                 <label htmlFor="github-link" className="text-[0.875rem] font-medium">GitHub Link</label>
                 <span className="mono text-[0.625rem] text-muted">Required</span>
               </div>
               <input id="github-link" className="w-full border border-line bg-surface px-[16px] py-[13px] text-[0.9375rem] text-ink outline-none transition-colors placeholder:text-[#6d6d64] focus:border-accent focus:bg-[#1f201a]" type="url" required placeholder="https://github.com/practice-school/your-project-repo" />
             </div>
+          </div>
 
-            <div className="grid gap-[8px]">
+          <div className="grid grid-cols-1 gap-[20px] min-[721px]:grid-cols-2">
+
+            <div className="grid gap-[8px] w-full md:col-span-2">
               <div className="flex items-baseline justify-between gap-[12px]">
                 <label htmlFor="hosted-link" className="text-[0.875rem] font-medium">Hosted Website Link</label>
                 <span className="mono text-[0.625rem] text-muted">Optional</span>
@@ -385,45 +349,11 @@ export default function Uploads() {
             </div>
           </div>
 
-          { /* 1. 15-Second Main Function Clip */ }
+
+          { /* 1. Main Walkthrough Video (Under 30 MB) */ }
           <div className="field grid gap-[8px]">
             <div className="flex items-baseline justify-between gap-[12px]">
-              <label className="text-[0.875rem] font-medium">1. 15-Second Main Function Clip</label>
-              <span className="mono text-[0.625rem] text-muted">Max 15 sec &middot; MP4 / WebM / MOV</span>
-            </div>
-
-            <div className="dropzone grid justify-items-center gap-[12px] border border-dashed border-line bg-surface px-[24px] py-[36px] text-center transition-colors" data-slot="preview">
-              <div className="grid size-[44px] place-items-center border border-line text-[1.25rem] text-accent">&uarr;</div>
-              <div className="text-[1.0625rem] font-medium">Drag and drop your 15-second highlight clip here</div>
-              <div className="mono text-[0.6875rem] tracking-[0.06em] text-muted">
-                Upload a 15-second video showing the main function of your app or website
-              </div>
-              <Button type="button" className="browse-btn mono mt-[4px] border border-ink px-[16px] py-[9px] text-ink transition-colors hover:bg-ink hover:text-ground">
-                Select File from Folder
-              </Button>
-              <input className="slot-input" type="file" accept="video/*" hidden />
-            </div>
-
-            <div className="file-error hidden font-mono text-[0.6875rem] text-accent">
-              Clip exceeds 15 seconds or is invalid. Please upload a clip up to 15 seconds.
-            </div>
-
-            <div className="uploaded-file items-center justify-between gap-[16px] border border-accent bg-surface px-[18px] py-[14px]" hidden>
-              <div className="flex min-w-0 items-center gap-[14px]">
-                <span className="bg-[rgba(255,77,46,0.14)] px-[8px] py-[4px] font-mono text-[0.625rem] text-accent">15S CLIP</span>
-                <span className="uploaded-name truncate text-[0.9375rem] font-medium">lead-management-15s-preview.mp4</span>
-                <span className="uploaded-size font-mono text-[0.6875rem] text-muted">6.2 MB &middot; 00:14</span>
-              </div>
-              <Button type="button" className="remove-file-btn grid size-[32px] shrink-0 place-items-center border border-line text-muted transition-colors hover:border-accent hover:text-accent" aria-label="Remove 15-second clip" title="Remove clip">
-                &#10005;
-              </Button>
-            </div>
-          </div>
-
-          { /* 2. Main Walkthrough Video (Under 30 MB) */ }
-          <div className="field grid gap-[8px]">
-            <div className="flex items-baseline justify-between gap-[12px]">
-              <label className="text-[0.875rem] font-medium">2. Main Walkthrough Video</label>
+              <label className="text-[0.875rem] font-medium"> Walkthrough Video</label>
               <span className="mono text-[0.625rem] text-muted">Under 30 MB &middot; MP4 / WebM / MOV</span>
             </div>
 
@@ -450,41 +380,6 @@ export default function Uploads() {
                 <span className="uploaded-size font-mono text-[0.6875rem] text-muted">18.4 MB</span>
               </div>
               <Button type="button" className="remove-file-btn grid size-[32px] shrink-0 place-items-center border border-line text-muted transition-colors hover:border-accent hover:text-accent" aria-label="Remove main video" title="Remove video">
-                &#10005;
-              </Button>
-            </div>
-          </div>
-
-          { /* 3. Project Thumbnail */ }
-          <div className="field grid gap-[8px]">
-            <div className="flex items-baseline justify-between gap-[12px]">
-              <label className="text-[0.875rem] font-medium">3. Project Thumbnail</label>
-              <span className="mono text-[0.625rem] text-muted">16:9 Cover &middot; JPG / PNG / WebP</span>
-            </div>
-
-            <div className="dropzone grid justify-items-center gap-[12px] border border-dashed border-line bg-surface px-[24px] py-[36px] text-center transition-colors" data-slot="thumbnail">
-              <div className="grid size-[44px] place-items-center border border-line text-[1.25rem] text-accent">&uarr;</div>
-              <div className="text-[1.0625rem] font-medium">Drag and drop your project thumbnail here</div>
-              <div className="mono text-[0.6875rem] tracking-[0.06em] text-muted">
-                Upload a 16:9 cover image for your project card and video poster (max 5 MB)
-              </div>
-              <Button type="button" className="browse-btn mono mt-[4px] border border-ink px-[16px] py-[9px] text-ink transition-colors hover:bg-ink hover:text-ground">
-                Select Image from Folder
-              </Button>
-              <input className="slot-input" type="file" accept="image/*" hidden />
-            </div>
-
-            <div className="file-error hidden font-mono text-[0.6875rem] text-accent">
-              Please upload a valid image file (JPG, PNG, or WebP) under 5 MB.
-            </div>
-
-            <div className="uploaded-file items-center justify-between gap-[16px] border border-accent bg-surface px-[18px] py-[14px]" hidden>
-              <div className="flex min-w-0 items-center gap-[14px]">
-                <span className="bg-[rgba(255,77,46,0.14)] px-[8px] py-[4px] font-mono text-[0.625rem] text-accent">THUMBNAIL</span>
-                <span className="uploaded-name truncate text-[0.9375rem] font-medium">lead-management-cover.jpg</span>
-                <span className="uploaded-size font-mono text-[0.6875rem] text-muted">1.2 MB</span>
-              </div>
-              <Button type="button" className="remove-file-btn grid size-[32px] shrink-0 place-items-center border border-line text-muted transition-colors hover:border-accent hover:text-accent" aria-label="Remove thumbnail" title="Remove thumbnail">
                 &#10005;
               </Button>
             </div>
