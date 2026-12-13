@@ -2,12 +2,16 @@ export const demoProjects = [
   {
     slug: "lead-management",
     title: "Lead Management",
+    videoUrl: new URL(
+      "./2-2026-12-13 at 3.35.37 PM.mp4",
+      import.meta.url,
+    ).href,
     category: "Product walkthrough",
     poster:
       "https://lh3.googleusercontent.com/aida/ALJJyrDDVtB5mFLsRdPPH22uMq4pc-W_0v9rKSGHhni18Oo8DD03EqWUhIeT7cpYUvP-Aw-ykyCP7rX9FI6C6vm8-WYXmqmWxg0oJEID8dsUSzXDGUZYCn9otjjXFT9ZL0inUgnzobE6JYC3MaeBVzMECr46Oh1GPux7wfXtKxa3zGQXJb92d2k5c7JIoNUQ_nBGkXHG_pKAHuB0e2xiHxUm_kV7Wat324oe8y1y_ZAZeOA1cxTjGThlHEQdFKUDLafw",
     accent: "#ff4d2e",
     duration: "02:45",
-    cohort: "Practice School ’26",
+    cohort: "Practice School '26",
     headline:
       "A fast, keyboard-first CRM pipeline built for high-velocity sales teams.",
     description: [
@@ -60,12 +64,16 @@ export const demoProjects = [
   {
     slug: "skill-tracker",
     title: "Skill Tracker",
+    videoUrl: new URL(
+      "./4atsApp Video 2026-12-13 at 3.35.38 PM.mp4",
+      import.meta.url,
+    ).href,
     category: "Product walkthrough",
     poster:
       "https://lh3.googleusercontent.com/aida/ALJJyrDb5fVKiA6Ql_RlryuhQdcBACoq7KYrNcZ3mrdoG-lBenxwuuc4k0g_xDu3fgi_Foii-iztf77L0woyU1ozG5eo-M9OZ6bLml0uDN8j9XJ9Y_ieRh2VlxQ6Qy1n79ODT0adddERcjb0mBhBIOBcTRqRM9PgWcPudrL9wq6HxJZGfh8NUt69kf_MDANYcuZp4lTzG0WOESeguda-RhmLAyAY0rk_mx7AhQEhYy_XTgy5wlBB994eah63KrUPzw",
     accent: "#dfbb7e",
     duration: "02:18",
-    cohort: "Practice School ’26",
+    cohort: "Practice School '26",
     headline:
       "Visualizing team competencies, learning arcs, and mentorship readiness.",
     description: [
@@ -118,15 +126,16 @@ export const demoProjects = [
   {
     slug: "skill-tracker-mobile-app",
     title: "Skill Tracker Mobile App",
+    videoUrl: new URL("./3.mp4", import.meta.url).href,
     category: "Product walkthrough",
     poster:
       "https://lh3.googleusercontent.com/aida/ALJJyrAHUAfeD6UPNyhJG2v8adXLqphSVXD9rQYbxgmYSXjEouyPLemVFsXrh8w7MNxt8GYLVtFV4Ahfk7Zu3AUC4resQecYuQ4klvkvyqc3vgibdy10cZfVzA_NbwxzRceCHgAchc7ACdhe_btQn9zV3xzA3tOb1_w8DT2ZSW5AvJhyt7_WfyQP85La-mjfWopNDiLu4ru7YGSG9i5TmI_ebrgaKwoRSoVSYKudLw6xwogUU1FmC2ckQedauwtsE68AlfJyD-67",
     accent: "#91a7bb",
     duration: "01:54",
-    cohort: "Practice School ’26",
+    cohort: "Practice School '26",
     headline: "Daily practice streaks and quick skill check-ins in your pocket.",
     description: [
-      "The companion mobile app brings Skill Tracker’s habit loop to iOS and Android. Learners log 60-second daily reflections, track practice streaks, and receive mentor feedback on the go.",
+      "The companion mobile app brings Skill Tracker's habit loop to iOS and Android. Learners log 60-second daily reflections, track practice streaks, and receive mentor feedback on the go.",
       "Designed for offline-first reliability with background sync and tactile gesture interactions.",
     ],
     stack: ["React Native", "Expo", "TypeScript", "SQLite", "REST API"],
@@ -175,12 +184,16 @@ export const demoProjects = [
   {
     slug: "timegen",
     title: "Timegen",
+    videoUrl: new URL(
+      "./5tsApp Video 2026-12-13 at 3.35.38 PM.mp4",
+      import.meta.url,
+    ).href,
     category: "Product walkthrough",
     poster:
       "https://lh3.googleusercontent.com/aida/ALJJyrDf4KZbsacOlsqP11pi3d81OC1RbVpFSVs2V-M50hgl3Z3cenv6MQYxnAzL7Bwi8LncFfd98Ud_vpj5vjwGjh9G0DgLd8ZZiCZCBd-U6jHAs3ecA9qRosdxlrDmgiLTtPC12k05G1eOjadhmCeK8bk9cxbqp_KTpXj3v3pqwE68De05LYRWN_64GbNeIkg-eiIOQsDXZCs8GUdz9SDV6XPJhBb6DpCurSc1yeYBq3TW0nqNr6WDEA",
     accent: "#a5b8a0",
     duration: "02:32",
-    cohort: "Practice School ’26",
+    cohort: "Practice School '26",
     headline: "Calm, constraint-aware schedule generation for deep work blocks.",
     description: [
       "Timegen turns a messy task backlog and calendar constraints into a realistic, balanced daily schedule. Instead of packing every hour, it protects focus blocks and automatically buffers transitions.",
@@ -232,12 +245,16 @@ export const demoProjects = [
   {
     slug: "ai-counsellor",
     title: "AI Counsellor",
+    videoUrl: new URL(
+      "./WhatsApp Video 2026-12-13 at 3.35.37 PM.mp4",
+      import.meta.url,
+    ).href,
     category: "Product walkthrough",
     poster:
       "https://lh3.googleusercontent.com/aida/ALJJyrBJYuDhCqfhMxLMal0r_B_Nfs7LK7Z9NH0EGUX4MCKd3GpqPnWfPCv8VLUXCd0b64XTh_HpUINdnet-vu7pKna9uWEKYj6BFK8Y9HLBfU2ug_nIQ5Ij9r5h6jKSuIQ7JJAvJFrJeV-Gt1ZO_0_9UQUZsws8TCI1ORWxELtiV3WtRUvv1lphtXa7D7D2DIjFhZ532oh6yYZiuOTsFUDHPBOVOU7mSUGGO8UI3KSY6nXsXA1XDElqCytzw8Vts-KTy4",
     accent: "#b7a6d9",
     duration: "03:04",
-    cohort: "Practice School ’26",
+    cohort: "Practice School '26",
     headline:
       "Structured career and academic guidance backed by real curriculum data.",
     description: [

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { after, beforeEach, test } from "node:test";
 
 const storage = new Map();
@@ -14,6 +16,7 @@ globalThis.window = {
 const projectService = await import("../src/services/projectServiceAdmin.js");
 const studentProjectService = await import("../src/services/projectService.js");
 const apiClient = await import("../src/services/apiClient.js");
+const { demoProjects } = await import("../src/demo/projects.js");
 
 beforeEach(() => {
   storage.clear();
@@ -95,6 +98,14 @@ test("new submissions receive unique stable IDs and slugs", () => {
 
   assert.notEqual(first.id, second.id);
   assert.notEqual(first.slug, second.slug);
+});
+
+test("demo projects reference local MP4 assets without ESM media imports", () => {
+  assert.equal(demoProjects.length, 5);
+  for (const project of demoProjects) {
+    assert.ok(project.videoUrl.startsWith("file:"));
+    assert.ok(existsSync(fileURLToPath(project.videoUrl)));
+  }
 });
 
 test("legacy project arrays migrate into one canonical state", () => {
