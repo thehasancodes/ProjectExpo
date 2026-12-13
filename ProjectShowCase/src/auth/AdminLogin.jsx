@@ -31,15 +31,15 @@ function AdminLogin() {
 
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr] bg-ground font-display text-[1.0625rem] leading-[1.5] text-ink antialiased">
-      <header className="flex items-center justify-between gap-4 px-[clamp(20px,5vw,72px)] py-6">
-        <div className="flex items-center gap-[11px] text-xl font-extrabold tracking-[-0.04em]">
+      <header className="flex items-center justify-between gap-4 px-[clamp(20px,5vw,72px)] py-6 max-[380px]:gap-2">
+        <div className="flex items-center gap-[11px] text-xl font-extrabold tracking-[-0.04em] max-[380px]:text-[1.125rem]">
           <span
             aria-hidden="true"
             className="size-[13px] rotate-45 bg-accent"
           />
           <span>Practice School</span>
         </div>
-        <span className="border border-line bg-surface px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted">
+        <span className="border border-line bg-surface px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted max-[380px]:px-2 max-[380px]:text-[0.625rem]">
           Admin Portal
         </span>
       </header>

@@ -112,7 +112,6 @@ async function initPage() {
       if (currentSession) {
         headerAuthButton.textContent = "My Profile";
         headerAuthButton.href = "/profile";
-        document.querySelector('[data-nav="auth"]')?.remove();
       }
 
       const curlStripBends = [-12, -6, 9, 18, 9, -6, -12];
@@ -124,7 +123,6 @@ async function initPage() {
         const underNum = document.getElementById("countdown-under-number");
         const currentNum = document.getElementById("countdown-current-number");
         const currentSheet = stack.querySelector(".countdown-sheet--current");
-        const departingLayer = document.getElementById("countdown-departing-layer");
         const targetNumber = videos.length;
         container.setAttribute("aria-label", `${targetNumber} published project${targetNumber === 1 ? "" : "s"}`);
         let count = targetNumber ? targetNumber + 15 : 0;
@@ -151,24 +149,23 @@ async function initPage() {
         function spawnDepartingPage(value) {
           const page = document.createElement("div");
           page.className =
-            "countdown-sheet absolute inset-0 z-[2] origin-top flex flex-col items-center justify-center gap-[5px] overflow-hidden border border-[rgba(255,255,255,0.62)] bg-[rgba(255,255,255,0.85)] text-[#24251f] shadow-[0_12px_30px_rgba(0,0,0,0.16)] backdrop-blur-[4px] [backface-visibility:hidden] [transform-style:preserve-3d] [will-change:transform,opacity]";
+            "countdown-sheet countdown-sheet--departing absolute inset-0 z-[2] origin-top flex flex-col items-center justify-center gap-[5px] overflow-hidden border border-[rgba(255,255,255,0.62)] bg-[rgba(255,255,255,0.85)] text-[#24251f] shadow-[0_12px_30px_rgba(0,0,0,0.16)] backdrop-blur-[4px] [backface-visibility:hidden] [transform-style:preserve-3d] [will-change:transform,opacity]";
 
           const strips = document.createElement("div");
           strips.className =
-            "pointer-events-none absolute inset-0 z-[1] overflow-visible [transform-style:preserve-3d]";
+            "countdown-curl-strips pointer-events-none absolute inset-0 z-[1] overflow-visible [transform-style:preserve-3d]";
           strips.setAttribute("aria-hidden", "true");
-          const stripElements = [];
           curlStripBends.forEach((bend, index) => {
             const strip = document.createElement("span");
             strip.className =
-              "absolute top-[var(--strip-top)] left-0 h-[var(--strip-height)] w-full origin-top [background:linear-gradient(180deg,rgba(255,255,255,0.32),rgba(255,255,255,0.02)_40%,rgba(28,29,25,var(--strip-shade)))] opacity-0 [backface-visibility:hidden] [will-change:transform,opacity,filter]";
+              "countdown-curl-strip absolute top-[var(--strip-top)] left-0 h-[var(--strip-height)] w-full origin-top [background:linear-gradient(180deg,rgba(255,255,255,0.32),rgba(255,255,255,0.02)_40%,rgba(28,29,25,var(--strip-shade)))] opacity-0 [backface-visibility:hidden] [will-change:transform,opacity,filter]";
             strip.style.setProperty("--strip-top", `${(index * 100) / curlStripBends.length}%`);
             strip.style.setProperty("--strip-height", `${100 / curlStripBends.length}%`);
+            strip.style.setProperty("--strip-delay", `${index * 18}ms`);
             strip.style.setProperty("--strip-bend", `${bend}deg`);
             strip.style.setProperty("--strip-bend-end", `${-bend * 0.65}deg`);
             strip.style.setProperty("--strip-shade", `${0.08 + Math.abs(bend) * 0.012}`);
             strips.appendChild(strip);
-            stripElements.push(strip);
           });
 
           const numSpan = document.createElement("span");
@@ -184,33 +181,14 @@ async function initPage() {
           page.appendChild(strips);
           page.appendChild(numSpan);
           page.appendChild(labelSpan);
-          departingLayer.appendChild(page);
-          const duration = reducedMotion ? 1 : 1400;
-          const drift = getComputedStyle(container).getPropertyValue("--flip-drift").trim() || "8px";
-          const pageAnimation = page.animate(
-            [
-              { opacity: 1, transform: "perspective(1200px) rotateX(0) translate3d(0,0,0) rotateZ(0)" },
-              { offset: 0.35, transform: `perspective(1200px) rotateX(42deg) translate3d(${drift},12px,0) rotateZ(1deg)` },
-              { offset: 0.7, opacity: 0.8, transform: `perspective(1200px) rotateX(125deg) translate3d(${drift},58px,0) rotateZ(0)` },
-              { opacity: 0, transform: `perspective(1200px) rotateX(180deg) translate3d(${drift},120px,0) rotateZ(-1deg)` },
-            ],
-            { duration, easing: "linear", fill: "both" },
+          stack.appendChild(page);
+          page.addEventListener(
+            "animationend",
+            (event) => {
+              if (event.target === page) page.remove();
+            },
+            { once: true },
           );
-          pageAnimation.addEventListener("finish", () => page.remove(), { once: true });
-
-          stripElements.forEach((strip, index) => {
-            const bend = strip.style.getPropertyValue("--strip-bend");
-            const bendEnd = strip.style.getPropertyValue("--strip-bend-end");
-            strip.animate(
-              [
-                { opacity: 0, transform: "rotateX(0) skewX(0)", filter: "brightness(1)" },
-                { offset: 0.32, opacity: 0.85, transform: `rotateX(${bend}) skewX(0.6deg)`, filter: "brightness(0.72)" },
-                { offset: 0.68, opacity: 0.58, transform: `rotateX(${bendEnd}) skewX(-0.6deg)`, filter: "brightness(0.9)" },
-                { opacity: 0, transform: `rotateX(${bendEnd}) skewX(0)`, filter: "brightness(1.08)" },
-              ],
-              { duration, delay: reducedMotion ? 0 : index * 18, easing: "linear", fill: "both" },
-            );
-          });
         }
 
         function step() {
@@ -739,11 +717,7 @@ async function initPage() {
               return;
             }
             if (nav === "profile") {
-              window.__go(currentSession ? "/profile" : "/signup");
-              return;
-            }
-            if (nav === "auth") {
-              window.__go(currentSession ? "/profile" : "/signup");
+              window.__go(currentSession ? "/profile" : "/login");
               return;
             }
             setTimeout(() => setOpen(false), 180);
@@ -780,7 +754,7 @@ export default function Home() {
     <div className="min-h-dvh overflow-x-hidden bg-ground font-display text-[1.0625rem] leading-[1.5] text-ink antialiased">
       <Header
         className="fixed inset-x-0 top-0 z-20 flex items-center justify-between px-[clamp(20px,5vw,72px)] py-[24px] transition-[filter,transform] duration-[400ms] ease-in-out max-[700px]:pt-[20px]"
-        logoClassName="flex items-center gap-[11px] text-[1.375rem] font-extrabold tracking-[-0.04em]"
+        logoClassName="flex items-center gap-[11px] text-[1.375rem] font-extrabold tracking-[-0.04em] max-[400px]:text-[1.125rem]"
         logoHref="#hero"
         markClassName="inline-block size-[14px] shrink-0 rotate-45 bg-accent"
       >
@@ -788,14 +762,14 @@ export default function Home() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 -z-[1] h-[132px] [background:linear-gradient(180deg,rgba(17,18,14,calc(var(--page-scroll,0)*0.92))_0%,rgba(17,18,14,calc(var(--page-scroll,0)*0.56))_52%,rgba(17,18,14,0)_100%)] [backdrop-filter:blur(calc(var(--page-scroll,0)*18px))] [mask-image:linear-gradient(to_bottom,#000_45%,transparent_100%)]"
       />
-      <div className="flex items-center gap-[18px] mr-[56px]">
+      <div className="mr-[56px] flex items-center gap-[18px] max-[400px]:gap-[8px]">
         <span className="mono mr-[56px] text-muted max-[700px]:hidden">Student Showcase · Cohort '26</span>
         <a
-          href="/signup"
+          href="/login"
           id="header-auth-btn"
-          className="border border-line bg-[rgba(26,27,22,0.72)] px-[14px] py-[8px] font-mono text-[0.6875rem] tracking-[0.1em] text-ink uppercase transition-colors duration-200 hover:border-accent hover:text-accent"
+          className="inline-flex min-h-11 items-center border border-line bg-[rgba(26,27,22,0.72)] px-[14px] py-[8px] font-mono text-[0.6875rem] tracking-[0.1em] text-ink uppercase transition-colors duration-200 hover:border-accent hover:text-accent max-[400px]:px-[10px]"
         >
-          Log in / Sign up
+          Sign In
         </a>
       </div>
     </Header>
@@ -807,7 +781,7 @@ export default function Home() {
 
     <div id="curtain-backdrop" className="curtain-backdrop pointer-events-none fixed inset-0 z-[41] bg-[rgba(17,18,14,0.45)] opacity-0 backdrop-blur-[4px] transition-opacity duration-[400ms]" aria-hidden="true" />
 
-    <CurtainSidebar active="dashboard" asButtons withAuth ariaLabel="Workspace navigation">
+    <CurtainSidebar active="dashboard" asButtons ariaLabel="Workspace navigation">
         <span>Cohort '26</span>
         <span>Pull ribbon to close</span>
       </CurtainSidebar>
@@ -833,7 +807,6 @@ export default function Home() {
                   <span id="countdown-current-number" className="countdown-number font-display text-[clamp(2.125rem,4.2vw,3.125rem)] leading-none font-extrabold tracking-[-0.07em] tabular-nums max-[700px]:text-[2.125rem]">25</span>
                   <span className="countdown-label font-mono text-[0.5rem] tracking-[0.16em] text-[#77776f] uppercase">Projects</span>
                 </div>
-                <div id="countdown-departing-layer" />
                 <span className="countdown-holder absolute top-[-7px] left-[8px] z-[5] size-[12px] rounded-full border-2 border-[rgba(255,255,255,0.82)] bg-accent shadow-[0_2px_8px_rgba(0,0,0,0.28)]" />
               </div>
             </div>

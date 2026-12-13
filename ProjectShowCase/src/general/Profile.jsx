@@ -30,7 +30,7 @@ function runScript(init) {
 async function initPage() {
   const session = getSession();
   if (!session) {
-    window.__go("/signup");
+    window.__go("/login");
     return;
   }
 
