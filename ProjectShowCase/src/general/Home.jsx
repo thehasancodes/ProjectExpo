@@ -24,18 +24,32 @@ function runScript(init) {
     return originalAdd.call(this, type, fn, opts);
   };
   let dispose;
+  let isDisposed = false;
+  let result;
   try {
-    dispose = init();
+    result = init(() => !isDisposed);
   } finally {
     eventTarget.addEventListener = originalAdd;
   }
+  if (result && typeof result.then === "function") {
+    result
+      .then((cleanup) => {
+        if (typeof cleanup !== "function") return;
+        if (isDisposed) cleanup();
+        else dispose = cleanup;
+      })
+      .catch((error) => console.error("Unable to initialize the projects page.", error));
+  } else {
+    dispose = result;
+  }
   return () => {
+    isDisposed = true;
     added.forEach(([t, type, fn, opts]) => t.removeEventListener(type, fn, opts));
     if (typeof dispose === "function") dispose();
   };
 }
 
-async function initPage() {
+async function initPage(isActive) {
 
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       // The service supplies the shared demo/API data source for this page.
@@ -50,12 +64,24 @@ async function initPage() {
           return "#";
         }
       };
+      const safeVideoUrl = (value) => {
+        if (!value) return "";
+        try {
+          const parsed = new URL(value, window.location.href);
+          return ["http:", "https:", "blob:"].includes(parsed.protocol)
+            ? parsed.href
+            : "";
+        } catch {
+          return "";
+        }
+      };
       let hostedProjects = [];
       try {
         hostedProjects = await getHostedProjects();
       } catch (error) {
         console.error("Unable to load published projects:", error);
       }
+      if (!isActive()) return () => {};
       const videos = hostedProjects.map((project) => {
         const members = Array.isArray(project.members) ? project.members : [];
         const lead =
@@ -81,6 +107,7 @@ async function initPage() {
           title: escapeHtml(project.title),
           category: escapeHtml(project.category || "Student Project"),
           poster: escapeHtml(project.poster || EMPTY_POSTER),
+          videoUrl: safeVideoUrl(project.videoUrl),
           walkthroughKey: escapeHtml(project.walkthroughKey),
           github: safeWebUrl(project.github),
           githubLabel: escapeHtml(project.githubLabel || (project.github || "Repository not provided").replace(/^https?:\/\//, "")),
@@ -228,7 +255,7 @@ async function initPage() {
       })();
 
       // Projects Carousel & Modal
-      (function initProjects() {
+      const disposeProjects = (function initProjects() {
         const track = document.getElementById("video-track");
         const viewport = document.getElementById("carousel-viewport");
         const dotsContainer = document.getElementById("carousel-dots");
@@ -247,7 +274,6 @@ async function initPage() {
         let swipeStart = null;
         let isDragging = false;
         let suppressClickUntil = 0;
-        let modalVideoUrl = "";
 
         if (videos.length === 0) {
           track.classList.add("min-h-[280px]", "justify-center", "items-center", "p-[28px]", "transform-none");
@@ -259,7 +285,7 @@ async function initPage() {
               <p class="text-muted">Approved student projects will appear here.</p>
             </div>`;
           document.querySelector(".carousel-controls").classList.add("hidden");
-          return;
+          return () => {};
         }
 
         const n = videos.length;
@@ -278,7 +304,7 @@ async function initPage() {
 
           card.innerHTML = `
             <div class="video-frame relative aspect-video overflow-hidden bg-[linear-gradient(135deg,#25261f,var(--accent))] shadow-[0_16px_70px_rgba(0,0,0,0.28)]">
-              <img class="video-poster block size-full object-cover saturate-[0.72] contrast-[1.05] transition-[filter_450ms,transform_700ms] group-hover:saturate-[0.95] group-hover:contrast-[1.08] group-hover:scale-[1.025]" src="${video.poster}" alt="${video.title}" loading="lazy" />
+              <video class="video-poster absolute inset-0 block h-full max-h-full w-full max-w-full object-cover saturate-[0.72] contrast-[1.05] transition-[filter_450ms,transform_700ms] group-hover:saturate-[0.95] group-hover:contrast-[1.08] group-hover:scale-[1.025]" poster="${video.poster}" muted loop playsinline preload="metadata" aria-label="${video.title} project video"></video>
               <span class="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.08),transparent_50%,rgba(0,0,0,0.35))]"></span>
               <span class="play-mark absolute right-[20px] bottom-[18px] z-[1] grid size-[48px] place-items-center rounded-full border border-[rgba(255,255,255,0.55)] text-[1.375rem] transition-[background-color,color,transform] duration-[250ms] group-hover:rotate-45 group-hover:bg-ink group-hover:text-ground">↗</span>
             </div>
@@ -309,15 +335,24 @@ async function initPage() {
           gh.addEventListener("click", (e) => e.stopPropagation());
 
           track.appendChild(card);
-          const image = card.querySelector(".video-poster");
-          cardElements.push({ card, image, index, slot: index });
-          image.addEventListener(
-            "error",
-            () => {
-              image.src = EMPTY_POSTER;
-            },
-            { once: true },
-          );
+          const videoElement = card.querySelector(".video-poster");
+          const frame = card.querySelector(".video-frame");
+          const handleCardMetadata = () => {
+            if (!videoElement.videoWidth || !videoElement.videoHeight) return;
+            const isPortrait = videoElement.videoHeight > videoElement.videoWidth;
+            videoElement.classList.toggle("object-contain", isPortrait);
+            videoElement.classList.toggle("object-cover", !isPortrait);
+            frame.classList.toggle("bg-black", isPortrait);
+            frame.style.backgroundImage = isPortrait ? "none" : "";
+          };
+          videoElement.addEventListener("loadedmetadata", handleCardMetadata);
+          cardElements.push({
+            card,
+            videoElement,
+            handleCardMetadata,
+            index,
+            slot: index,
+          });
         });
 
         videos.forEach((video, index) => {
@@ -370,6 +405,68 @@ async function initPage() {
           poster.classList.toggle("scale-[1.025]", isActive);
         }
 
+        const mediaUrlPromises = new Map();
+        const generatedVideoUrls = new Set();
+        let mediaDisposed = false;
+        function resolveVideoUrl(video) {
+          if (video.videoUrl) return Promise.resolve(video.videoUrl);
+          if (!video.walkthroughKey) return Promise.resolve("");
+          if (!mediaUrlPromises.has(video.walkthroughKey)) {
+            const request = getProjectFileUrl(video.walkthroughKey)
+              .then((url) => {
+                if (url && url.startsWith("blob:")) {
+                  if (mediaDisposed) URL.revokeObjectURL(url);
+                  else generatedVideoUrls.add(url);
+                }
+                return url || "";
+              })
+              .catch((error) => {
+                console.error("Unable to load project walkthrough.", error);
+                return "";
+              });
+            mediaUrlPromises.set(video.walkthroughKey, request);
+          }
+          return mediaUrlPromises.get(video.walkthroughKey);
+        }
+
+        function pauseCardVideo(videoElement) {
+          videoElement.pause();
+          if (videoElement.hasAttribute("src")) {
+            videoElement.removeAttribute("src");
+            videoElement.load();
+          }
+        }
+
+        function syncCardPlayback(active) {
+          cardElements.forEach(({ videoElement, index }) => {
+            if (index !== active || openIndex !== null || reducedMotion) {
+              pauseCardVideo(videoElement);
+              return;
+            }
+            resolveVideoUrl(videos[index]).then((url) => {
+              if (
+                !url ||
+                openIndex !== null ||
+                getActive() !== active ||
+                !videoElement.isConnected
+              ) {
+                return;
+              }
+              if (videoElement.getAttribute("src") !== url) {
+                videoElement.src = url;
+                videoElement.load();
+              }
+              if (videoElement.paused) {
+                videoElement.play().catch((error) => {
+                  if (!["AbortError", "NotAllowedError"].includes(error.name)) {
+                    console.error("Unable to play carousel project video.", error);
+                  }
+                });
+              }
+            });
+          });
+        }
+
         function setDotState(dot, isActive) {
           dot.classList.toggle("w-[28px]", isActive);
           dot.classList.toggle("rounded-[10px]", isActive);
@@ -390,6 +487,7 @@ async function initPage() {
             setDotState(dotElements[active], true);
             lit = active;
           }
+          syncCardPlayback(active);
         }
 
         function move(delta) {
@@ -421,12 +519,14 @@ async function initPage() {
         function openModal(index) {
           openIndex = index;
           const video = videos[index];
+          syncCardPlayback(getActive());
           modalVideo.pause();
           modalVideo.removeAttribute("src");
+          modalVideo.load();
+          modalVideo.classList.remove("object-contain", "bg-black");
+          modalVideo.classList.add("object-cover", "bg-[#080906]");
           modalVideo.hidden = true;
           modalPoster.hidden = false;
-          if (modalVideoUrl) URL.revokeObjectURL(modalVideoUrl);
-          modalVideoUrl = "";
           modal.setAttribute("aria-label", video.title);
           modal.style.setProperty("--accent", video.accent);
           modal.style.setProperty("--modal-scroll", "0");
@@ -445,20 +545,20 @@ async function initPage() {
             ],
             { duration: reducedMotion ? 1 : 360, easing: "cubic-bezier(0.22,0.61,0.36,1)", fill: "both" },
           );
-          if (video.walkthroughKey) {
-            getProjectFileUrl(video.walkthroughKey).then((url) => {
-              if (!url) return;
-              if (openIndex !== index) {
-                URL.revokeObjectURL(url);
-                return;
-              }
-              modalVideoUrl = url;
+          resolveVideoUrl(video).then((url) => {
+            if (!url) return;
+            if (openIndex === index) {
               modalVideo.src = url;
               modalVideo.poster = video.poster;
               modalVideo.hidden = false;
               modalPoster.hidden = true;
-            }).catch((error) => console.error("Unable to load project walkthrough.", error));
-          }
+              modalVideo.play().catch((error) => {
+                if (!["AbortError", "NotAllowedError"].includes(error.name)) {
+                  console.error("Unable to play project walkthrough.", error);
+                }
+              });
+            }
+          });
 
           modalDetails.innerHTML = `
             <div class="grid grid-cols-1 items-start gap-[clamp(24px,4vw,52px)] min-[821px]:grid-cols-[minmax(0,1.55fr)_minmax(260px,1fr)]">
@@ -542,10 +642,10 @@ async function initPage() {
           openIndex = null;
           modalVideo.pause();
           modalVideo.removeAttribute("src");
+          modalVideo.load();
           modalVideo.hidden = true;
           modalPoster.hidden = false;
-          if (modalVideoUrl) URL.revokeObjectURL(modalVideoUrl);
-          modalVideoUrl = "";
+          syncCardPlayback(getActive());
           modal.hidden = true;
           document.body.classList.remove("overflow-hidden");
           document.querySelector("header").classList.remove("blur-[10px]", "brightness-[0.72]", "scale-[0.99]");
@@ -563,6 +663,22 @@ async function initPage() {
         window.addEventListener("keydown", (e) => {
           if (e.key === "Escape" && openIndex !== null) closeModal();
         });
+        function handleModalVideoError() {
+          if (openIndex === null || !modalVideo.hasAttribute("src")) return;
+          console.error("Unable to load project walkthrough video.", modalVideo.error);
+          modalVideo.hidden = true;
+          modalPoster.hidden = false;
+        }
+        function handleModalVideoMetadata() {
+          if (!modalVideo.videoWidth || !modalVideo.videoHeight) return;
+          const isPortrait = modalVideo.videoHeight > modalVideo.videoWidth;
+          modalVideo.classList.toggle("object-contain", isPortrait);
+          modalVideo.classList.toggle("object-cover", !isPortrait);
+          modalVideo.classList.toggle("bg-black", isPortrait);
+          modalVideo.classList.toggle("bg-[#080906]", !isPortrait);
+        }
+        modalVideo.addEventListener("error", handleModalVideoError);
+        modalVideo.addEventListener("loadedmetadata", handleModalVideoMetadata);
 
         // Wheel navigation
         let accumulatedDelta = 0;
@@ -655,14 +771,32 @@ async function initPage() {
           true,
         );
 
-        window.addEventListener("resize", () => {
+        function handleResize() {
           measure();
           cardElements.forEach(shiftCard);
-        });
+        }
+        window.addEventListener("resize", handleResize);
 
         measure();
         renderActive();
         resetTimer();
+
+        return () => {
+          mediaDisposed = true;
+          clearInterval(timer);
+          clearTimeout(idleTimer);
+          window.removeEventListener("resize", handleResize);
+          modalVideo.removeEventListener("error", handleModalVideoError);
+          modalVideo.removeEventListener("loadedmetadata", handleModalVideoMetadata);
+          cardElements.forEach(({ videoElement, handleCardMetadata }) => {
+            videoElement.removeEventListener("loadedmetadata", handleCardMetadata);
+            pauseCardVideo(videoElement);
+          });
+          modalVideo.pause();
+          modalVideo.removeAttribute("src");
+          modalVideo.load();
+          generatedVideoUrls.forEach((url) => URL.revokeObjectURL(url));
+        };
       })();
 
 
@@ -738,6 +872,7 @@ async function initPage() {
         updatePageScroll();
       })();
 
+      return () => disposeProjects();
 }
 
 export default function Home() {
@@ -782,9 +917,9 @@ export default function Home() {
     <div id="curtain-backdrop" className="curtain-backdrop pointer-events-none fixed inset-0 z-[41] bg-[rgba(17,18,14,0.45)] opacity-0 backdrop-blur-[4px] transition-opacity duration-[400ms]" aria-hidden="true" />
 
     <CurtainSidebar active="dashboard" asButtons ariaLabel="Workspace navigation">
-        <span>Cohort '26</span>
-        <span>Pull ribbon to close</span>
-      </CurtainSidebar>
+      <span>Cohort '26</span>
+      <span>Pull ribbon to close</span>
+    </CurtainSidebar>
 
     <main className="min-h-screen">
       <section

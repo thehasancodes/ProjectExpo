@@ -108,6 +108,7 @@ function normalizeApiProject(project) {
     github: project?.githubUrl || project?.github || "",
     liveUrl: project?.hostedUrl || project?.liveUrl || "",
     poster: project?.poster || "",
+    videoUrl: project?.videoUrl || project?.walkthroughUrl || "",
     status: project?.status || "published",
     members: Array.isArray(collaborators)
       ? collaborators.map((member) => ({
