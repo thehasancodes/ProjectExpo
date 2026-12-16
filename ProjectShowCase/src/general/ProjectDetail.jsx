@@ -96,8 +96,8 @@ function toDetailProject(project) {
       github: safeWebUrl(member.github),
     })),
     poster:
-      project.poster && safeWebUrl(project.poster) !== "#"
-        ? project.poster
+      (project.thumbnailUrl || project.poster) && safeWebUrl(project.thumbnailUrl || project.poster) !== "#"
+        ? project.thumbnailUrl || project.poster
         : demoPosterFallback,
     github: safeWebUrl(project.github),
     githubLabel:
@@ -110,9 +110,14 @@ function toDetailProject(project) {
         ? project.liveUrl.replace(/^https?:\/\//, "")
         : "Not provided"),
     cohort: project.cohort || "Practice School",
-    duration: project.duration || "00:00",
+    duration: project.duration || (project.durationSeconds ? formatDuration(project.durationSeconds) : "00:00"),
     accent: project.accent || "#ff4d2e",
   };
+}
+
+function formatDuration(seconds) {
+  const total = Math.max(0, Math.floor(seconds));
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
 async function initPage() {
@@ -170,6 +175,14 @@ async function initPage() {
         };
         poster.src = p.poster;
         poster.alt = `${p.title} walkthrough`;
+        playerVideo.poster = p.poster;
+        playerVideo.pause();
+        playerVideo.removeAttribute("src");
+        playerVideo.hidden = !p.videoUrl;
+        if (p.videoUrl) {
+          playerVideo.src = p.videoUrl;
+          playerVideo.load();
+        }
 
         document.getElementById("project-index").textContent =
           `${String(index + 1).padStart(2, "0")} / ${String(projects.length).padStart(2, "0")}`;
@@ -270,6 +283,7 @@ async function initPage() {
 
       // Player controls
       const playerPoster = document.getElementById("player-poster");
+      const playerVideo = document.getElementById("player-video");
       const centerBtn = document.getElementById("player-center-btn");
       const playToggle = document.getElementById("play-toggle");
       const playIconPath = document.getElementById("play-icon-path");
@@ -279,6 +293,8 @@ async function initPage() {
 
       function setPlaying(next) {
         isPlaying = next;
+        if (isPlaying && playerVideo.src) playerVideo.play().catch(() => { isPlaying = false; });
+        else playerVideo.pause();
         playerPoster.classList.toggle("scale-[1.015]", isPlaying);
         centerBtn.classList.toggle("opacity-0", isPlaying);
         playToggle.textContent = isPlaying ? "Pause" : "Play";
@@ -287,7 +303,7 @@ async function initPage() {
           isPlaying ? "M6 5h4v14H6zm8 0h4v14h-4z" : "M8 5v14l11-7z",
         );
         clearInterval(playInterval);
-        if (isPlaying) {
+        if (isPlaying && !playerVideo.src) {
           playInterval = setInterval(() => {
             progressPct = progressPct >= 100 ? 0 : progressPct + 0.5;
             scrubberFill.style.width = `${progressPct}%`;
@@ -299,6 +315,7 @@ async function initPage() {
       playToggle.addEventListener("click", () => setPlaying(!isPlaying));
       muteToggle.addEventListener("click", () => {
         isMuted = !isMuted;
+        playerVideo.muted = isMuted;
         muteToggle.textContent = isMuted ? "Sound Off" : "Sound On";
       });
       scrubber.addEventListener("click", (e) => {
@@ -308,7 +325,19 @@ async function initPage() {
           Math.min(100, ((e.clientX - rect.left) / rect.width) * 100),
         );
         scrubberFill.style.width = `${progressPct}%`;
+        if (Number.isFinite(playerVideo.duration) && playerVideo.duration > 0) {
+          playerVideo.currentTime = playerVideo.duration * (progressPct / 100);
+        }
       });
+
+      playerVideo.addEventListener("timeupdate", () => {
+        if (!Number.isFinite(playerVideo.duration) || playerVideo.duration <= 0) return;
+        progressPct = (playerVideo.currentTime / playerVideo.duration) * 100;
+        scrubberFill.style.width = `${progressPct}%`;
+        const formatTime = (time) => `${String(Math.floor(time / 60)).padStart(2, "0")}:${String(Math.floor(time % 60)).padStart(2, "0")}`;
+        document.getElementById("timecode").textContent = `${formatTime(playerVideo.currentTime)} / ${formatTime(playerVideo.duration)}`;
+      });
+      playerVideo.addEventListener("ended", () => setPlaying(false));
 
 
       function updateScrollProgress() {
@@ -401,7 +430,8 @@ export default function ProjectDetail() {
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(circle_at_50%_42%,rgba(17,18,14,calc(0.16+var(--scroll-progress,0)*0.84))_0%,rgba(17,18,14,calc(0.45+var(--scroll-progress,0)*0.55))_72%,rgba(17,18,14,calc(0.68+var(--scroll-progress,0)*0.32))_100%)] transition-[background] duration-[100ms] ease-linear" />
         <div className="stage-inner relative z-[2] grid w-full max-w-[920px] gap-[18px]">
           <div id="player-shell" className="player-shell group relative aspect-video max-h-[634px] w-full overflow-hidden border border-[rgba(236,235,228,0.16)] bg-[#080906] shadow-[0_36px_100px_rgba(0,0,0,0.72)]">
-            <img id="player-poster" className="player-poster block size-full object-cover transition-transform duration-[600ms] ease-out" src="https://lh3.googleusercontent.com/aida/ALJJyrDDVtB5mFLsRdPPH22uMq4pc-W_0v9rKSGHhni18Oo8DD03EqWUhIeT7cpYUvP-Aw-ykyCP7rX9FI6C6vm8-WYXmqmWxg0oJEID8dsUSzXDGUZYCn9otjjXFT9ZL0inUgnzobE6JYC3MaeBVzMECr46Oh1GPux7wfXtKxa3zGQXJb92d2k5c7JIoNUQ_nBGHkXHG_pKAHuB0e2xiHxUm_kV7Wat324oe8y1y_ZAZeOA1cxTjGThlHEQdFKUDLafw" alt="Lead Management walkthrough" />
+            <img id="player-poster" className="player-poster pointer-events-none absolute inset-0 block size-full object-cover transition-transform duration-[600ms] ease-out" src="https://lh3.googleusercontent.com/aida/ALJJyrDDVtB5mFLsRdPPH22uMq4pc-W_0v9rKSGHhni18Oo8DD03EqWUhIeT7cpYUvP-Aw-ykyCP7rX9FI6C6vm8-WYXmqmWxg0oJEID8dsUSzXDGUZYCn9otjjXFT9ZL0inUgnzobE6JYC3MaeBVzMECr46Oh1GPux7wfXtKxa3zGQXJb92d2k5c7JIoNUQ_nBGHkXHG_pKAHuB0e2xiHxUm_kV7Wat324oe8y1y_ZAZeOA1cxTjGThlHEQdFKUDLafw" alt="Lead Management walkthrough" />
+            <video id="player-video" className="absolute inset-0 block size-full object-contain" playsInline preload="metadata" muted />
             <Button id="player-center-btn" className="player-center-btn absolute inset-0 m-auto grid size-[76px] place-items-center rounded-full border border-[rgba(236,235,228,0.45)] bg-[rgba(17,18,14,0.72)] text-ink backdrop-blur-[10px] transition-[transform,background-color,border-color,opacity] duration-[250ms] group-hover:opacity-100 hover:scale-[1.08] hover:border-accent hover:bg-accent hover:text-ground" aria-label="Play or pause walkthrough">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
                 <path id="play-icon-path" d="M8 5v14l11-7z" />

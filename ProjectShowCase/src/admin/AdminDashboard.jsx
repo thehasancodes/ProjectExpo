@@ -3,7 +3,13 @@ import { useNavigate } from "react-router-dom";
 import Sidebar from "../components/SidebarAdmin.jsx";
 import { signOutAdmin } from "../services/authServiceAdmin.js";
 import { demoPosterFallback } from "../demo/media.js";
-import { getDashboardData } from "../services/projectServiceAdmin.js";
+import {
+  getDashboardData,
+  permanentlyDeleteAdminProject,
+  republishAdminProject,
+  unpublishAdminProject,
+} from "../services/projectServiceAdmin.js";
+import { isApiMode } from "../services/dataMode.js";
 
 const fieldLabelClass =
   "font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted";
@@ -31,7 +37,7 @@ function ProjectCard({ project, index, onOpen }) {
           src={project.poster || demoPosterFallback}
         />
         <span className="absolute top-3 left-3 border border-line bg-ground/85 px-[9px] py-1 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[#a5b8a0]">
-          Live
+          {project.status === "unpublished" ? "Unpublished" : "Published"}
         </span>
       </div>
       <div className="grid content-between gap-1.5 p-2.5">
@@ -60,7 +66,7 @@ function ProjectCard({ project, index, onOpen }) {
   );
 }
 
-function ProjectDetailsModal({ project, onClose }) {
+function ProjectDetailsModal({ project, onClose, onUnpublish, onRepublish, onDelete, isProcessing }) {
   if (!project) {
     return null;
   }
@@ -83,7 +89,7 @@ function ProjectDetailsModal({ project, onClose }) {
         <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
           <div>
             <span className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-accent">
-              Published Project
+              {project.status === "unpublished" ? "Unpublished Project" : "Published Project"}
             </span>
             <h2
               className="text-[1.625rem] font-semibold tracking-[-0.04em]"
@@ -168,6 +174,25 @@ function ProjectDetailsModal({ project, onClose }) {
             })}
           </div>
         </div>
+        {isApiMode && (
+          <div className="flex flex-wrap justify-end gap-3 border-t border-line pt-4">
+            {project.status === "unpublished" ? (
+              <>
+                <button className="min-h-11 border border-line px-4 py-2 font-mono text-xs text-ink hover:border-accent disabled:opacity-60" disabled={isProcessing} onClick={() => onRepublish(project)} type="button">
+                  Republish
+                </button>
+                <button className="min-h-11 border border-accent px-4 py-2 font-mono text-xs text-accent hover:bg-accent hover:text-ground disabled:opacity-60" disabled={isProcessing} onClick={() => onDelete(project)} type="button">
+                  Permanently delete
+                </button>
+              </>
+            ) : (
+              <button className="min-h-11 border border-accent px-4 py-2 font-mono text-xs text-accent hover:bg-accent hover:text-ground disabled:opacity-60" disabled={isProcessing} onClick={() => onUnpublish(project)} type="button">
+                Unpublish
+              </button>
+            )}
+            {isProcessing && <span className="self-center text-sm text-muted" role="status">Saving…</span>}
+          </div>
+        )}
       </section>
     </div>
   );
@@ -176,12 +201,14 @@ function ProjectDetailsModal({ project, onClose }) {
 function AdminDashboard() {
   const navigate = useNavigate();
   const [projects, setProjects] = useState([]);
+  const [unpublishedProjects, setUnpublishedProjects] = useState([]);
   const [pendingCount, setPendingCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [selectedProject, setSelectedProject] = useState(null);
+  const [processingProjectId, setProcessingProjectId] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -190,6 +217,7 @@ function AdminDashboard() {
       .then((dashboardData) => {
         if (active) {
           setProjects(dashboardData.projects);
+          setUnpublishedProjects(dashboardData.unpublishedProjects || []);
           setPendingCount(dashboardData.pendingCount);
         }
       })
@@ -219,11 +247,48 @@ function AdminDashboard() {
     setSelectedProject(null);
   }
 
+  async function runProjectAction(project, action) {
+    setActionError("");
+    setProcessingProjectId(project.id);
+    try {
+      await action(project.id);
+      setSelectedProject(null);
+      setIsLoading(true);
+      setLoadAttempt((attempt) => attempt + 1);
+    } catch (error) {
+      setActionError(getErrorMessage(error));
+    } finally {
+      setProcessingProjectId(null);
+    }
+  }
+
+  function confirmUnpublish(project) {
+    if (window.confirm(`Unpublish “${project.title}”? It will disappear from the public showcase. Its project record, review history, and video files will be retained, and it can be republished later.`)) {
+      runProjectAction(project, unpublishAdminProject);
+    }
+  }
+
+  function confirmRepublish(project) {
+    if (window.confirm(`Republish “${project.title}”? It will become visible in the public showcase again.`)) {
+      runProjectAction(project, republishAdminProject);
+    }
+  }
+
+  function confirmDelete(project) {
+    const confirmed = window.confirm(`Permanently delete “${project.title}”? This removes the project, its review history, associated notifications, and all video files from storage. A minimal admin audit record will remain. This cannot be undone.`);
+    if (!confirmed) return;
+    const titleConfirmation = window.prompt(`Type the project title to confirm permanent deletion:\n${project.title}`);
+    if (titleConfirmation !== project.title) {
+      setActionError("The title did not match. The project was not deleted.");
+      return;
+    }
+    runProjectAction(project, permanentlyDeleteAdminProject);
+  }
+
   function handleSignOut() {
     setActionError("");
     try {
-      signOutAdmin();
-      navigate("/admin/login", { replace: true });
+      Promise.resolve(signOutAdmin()).finally(() => navigate("/admin/login", { replace: true }));
     } catch (error) {
       setActionError(getErrorMessage(error));
     }
@@ -241,22 +306,25 @@ function AdminDashboard() {
               Hosted Showcase · Admin Dashboard
             </span>
             <h1 className="text-[clamp(1.875rem,4vw,2.875rem)] leading-[0.96] font-semibold tracking-[-0.05em]">
-              Approved Projects
+              Project Management
             </h1>
             <p className="mt-2 text-[0.9375rem] text-muted">
-              Currently hosted Practice School projects. Click any project to
-              view its published details.
+              Review pending work and manage published or unpublished showcase projects.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-3">
             <div className="grid gap-[2px] border border-line bg-surface px-[14px] py-[10px]">
               <span className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted">
-                Hosted
+                Published
               </span>
               <strong className="text-xl font-semibold tracking-[-0.03em]">
                 {isLoading || loadError ? "—" : projects.length}
               </strong>
+            </div>
+            <div className="grid gap-[2px] border border-line bg-surface px-[14px] py-[10px]">
+              <span className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted">Unpublished</span>
+              <strong className="text-xl font-semibold tracking-[-0.03em]">{isLoading || loadError ? "—" : unpublishedProjects.length}</strong>
             </div>
             <div className="grid gap-[2px] border border-line bg-surface px-[14px] py-[10px]">
               <span className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted">
@@ -278,6 +346,11 @@ function AdminDashboard() {
           </p>
         )}
 
+        <button className="flex flex-wrap items-center justify-between gap-4 border border-accent bg-surface px-5 py-4 text-left hover:bg-[#1f201a]" onClick={() => navigate("/admin/approve")} type="button">
+          <span><strong className="block">Pending Approval</strong><span className="text-sm text-muted">Open the review queue to inspect videos and approve or reject submissions.</span></span>
+          <span className="font-mono text-accent">{pendingCount} pending · Review queue →</span>
+        </button>
+
         {isLoading ? (
           <p
             className="border border-line bg-surface px-6 py-8 text-muted"
@@ -298,28 +371,16 @@ function AdminDashboard() {
               Try Again
             </button>
           </div>
-        ) : projects.length === 0 ? (
-          <div className="grid gap-2 border border-line bg-surface px-6 py-12 text-center">
-            <span className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-[#a5b8a0]">
-              Showcase Clear
-            </span>
-            <h2 className="text-2xl font-medium tracking-[-0.04em]">
-              No hosted projects
-            </h2>
-            <p className="text-sm text-muted">
-              Published projects will appear here.
-            </p>
-          </div>
         ) : (
-          <div className="grid grid-cols-3 gap-1.5 max-[1200px]:grid-cols-2 max-[900px]:grid-cols-1">
-            {projects.map((project, index) => (
-              <ProjectCard
-                index={index}
-                key={project.id}
-                onOpen={setSelectedProject}
-                project={project}
-              />
-            ))}
+          <div className="grid gap-8">
+            <section className="grid gap-3" aria-labelledby="published-projects-heading">
+              <h2 id="published-projects-heading" className="text-xl font-medium">Published projects</h2>
+              {projects.length ? <div className="grid grid-cols-3 gap-1.5 max-[1200px]:grid-cols-2 max-[900px]:grid-cols-1">{projects.map((project, index) => <ProjectCard index={index} key={project.id} onOpen={setSelectedProject} project={project} />)}</div> : <p className="border border-dashed border-line bg-surface px-5 py-6 text-muted">No published projects.</p>}
+            </section>
+            <section className="grid gap-3" aria-labelledby="unpublished-projects-heading">
+              <h2 id="unpublished-projects-heading" className="text-xl font-medium">Unpublished projects</h2>
+              {unpublishedProjects.length ? <div className="grid grid-cols-3 gap-1.5 max-[1200px]:grid-cols-2 max-[900px]:grid-cols-1">{unpublishedProjects.map((project, index) => <ProjectCard index={index} key={project.id} onOpen={setSelectedProject} project={project} />)}</div> : <p className="border border-dashed border-line bg-surface px-5 py-6 text-muted">No unpublished projects.</p>}
+            </section>
           </div>
         )}
       </main>
@@ -327,6 +388,10 @@ function AdminDashboard() {
       <ProjectDetailsModal
         onClose={closeProjectDetails}
         project={selectedProject}
+        onUnpublish={confirmUnpublish}
+        onRepublish={confirmRepublish}
+        onDelete={confirmDelete}
+        isProcessing={processingProjectId === selectedProject?.id}
       />
     </div>
   );

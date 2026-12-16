@@ -16,19 +16,78 @@ function runScript(init) {
     return originalAdd.call(this, type, fn, opts);
   };
   let dispose;
+  let disposed = false;
   try {
-    dispose = init();
+    const result = init();
+    if (result && typeof result.then === "function") {
+      result.then((cleanup) => {
+        if (disposed && typeof cleanup === "function") cleanup();
+        else dispose = cleanup;
+      });
+    } else {
+      dispose = result;
+    }
   } finally {
     eventTarget.addEventListener = originalAdd;
   }
   return () => {
+    disposed = true;
     added.forEach(([t, type, fn, opts]) => t.removeEventListener(type, fn, opts));
     if (typeof dispose === "function") dispose();
   };
 }
 
+function applySubmissionWorkflow(project, statusElement, progressElement) {
+  const projectStatus = String(project.status || "").toLowerCase();
+  const mediaStatus = String(project.media?.status || "not_uploaded").toLowerCase();
+  let label = "Submitting";
+  let step = 1;
+  if (projectStatus === "published") {
+    label = "Approved";
+    step = 4;
+  } else if (projectStatus === "unpublished") {
+    label = "Approved · unpublished";
+    step = 4;
+  } else if (projectStatus === "rejected") {
+    label = "Rejected";
+    step = 3;
+  } else if (mediaStatus === "ready") {
+    label = "Waiting for approval";
+    step = 3;
+  } else if (["queued", "processing"].includes(mediaStatus)) {
+    label = "Processing video";
+    step = 2;
+  } else if (mediaStatus === "failed") {
+    label = "Video processing failed";
+    step = 2;
+  }
+
+  statusElement.textContent = label;
+  statusElement.classList.toggle("border-accent", projectStatus === "rejected" || mediaStatus === "failed");
+  statusElement.classList.toggle("text-accent", projectStatus === "rejected" || mediaStatus === "failed");
+  progressElement.replaceChildren();
+  const caption = document.createElement("p");
+  caption.className = "mb-2 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted";
+  caption.textContent = projectStatus === "rejected" || mediaStatus === "failed"
+    ? label
+    : step === 3
+      ? "Video and project details are ready for admin review."
+      : `Submission progress · step ${step} of 4`;
+  const track = document.createElement("div");
+  track.className = "grid grid-cols-4 gap-1";
+  ["Submitting", "Processing video", "Waiting for approval", "Approved"].forEach((name, index) => {
+    const segment = document.createElement("span");
+    segment.className = `h-1 ${index < step ? "bg-accent" : "bg-line"}`;
+    segment.setAttribute("aria-label", name);
+    track.appendChild(segment);
+  });
+  progressElement.append(caption, track);
+}
+
 async function initPage() {
   const session = getSession();
+  const focusedSubmissionId = new URLSearchParams(window.location.search).get("submission") || "";
+  const uploadFailed = new URLSearchParams(window.location.search).get("uploadFailed") === "1";
   if (!session) {
     window.__go("/login");
     return;
@@ -54,6 +113,7 @@ async function initPage() {
     `${submissions.length} Project${submissions.length === 1 ? "" : "s"}`;
 
   const list = document.getElementById("project-list");
+  const workflowElements = new Map();
   list.replaceChildren();
   if (loadError) {
     const empty = document.createElement("div");
@@ -67,32 +127,40 @@ async function initPage() {
     list.appendChild(empty);
   } else {
     submissions.forEach((project) => {
+      const isFocusedSubmission = focusedSubmissionId && String(project.id) === focusedSubmissionId;
       const card = document.createElement("article");
       card.className =
-        "flex items-start justify-between gap-[20px] border border-line bg-surface px-[24px] py-[22px]";
+        `flex items-start justify-between gap-[20px] border ${isFocusedSubmission ? "border-accent ring-1 ring-accent/30" : "border-line"} bg-surface px-[24px] py-[22px]`;
       const details = document.createElement("div");
       details.className = "min-w-0";
       const title = document.createElement("h3");
       title.className = "mb-[6px] text-[1.25rem]";
       title.textContent = project.title;
+      if (isFocusedSubmission) {
+        const submittedLabel = document.createElement("span");
+        submittedLabel.className = "mb-2 block font-mono text-xs uppercase tracking-[0.08em] text-accent";
+        submittedLabel.textContent = "Just submitted";
+        details.appendChild(submittedLabel);
+      }
       const description = document.createElement("p");
       description.className = "text-muted";
       description.textContent = project.description;
       const status = document.createElement("span");
       status.className =
         "inline-flex shrink-0 border border-line px-[9px] py-[3px] font-mono text-[0.625rem] text-[#a5b8a0]";
-      status.textContent =
-        {
-          pending: "Pending Review",
-          published: "Published",
-          rejected: "Rejected",
-        }[String(project.status || "").toLowerCase()] ||
-        project.status ||
-        "Pending Review";
-      if (String(project.status || "").toLowerCase() === "rejected") {
-        status.classList.add("border-accent", "text-accent");
-      }
+      const progress = document.createElement("div");
+      progress.className = "mt-4 max-w-[360px]";
+      applySubmissionWorkflow(project, status, progress);
+      workflowElements.set(String(project.id), { status, progress });
       details.append(title, description);
+      details.appendChild(progress);
+      if (isFocusedSubmission && uploadFailed) {
+        const uploadWarning = document.createElement("p");
+        uploadWarning.className = "mt-2 text-[0.875rem] text-accent";
+        uploadWarning.setAttribute("role", "alert");
+        uploadWarning.textContent = "The video upload did not complete. This project is not ready for admin review; contact support before submitting it again.";
+        details.appendChild(uploadWarning);
+      }
       if (project.reviewFeedback) {
         const feedback = document.createElement("p");
         feedback.className = "mt-2 text-[0.875rem] text-accent";
@@ -101,7 +169,32 @@ async function initPage() {
       }
       card.append(details, status);
       list.appendChild(card);
+      if (isFocusedSubmission) {
+        card.tabIndex = -1;
+        window.requestAnimationFrame(() => {
+          card.scrollIntoView({ behavior: "smooth", block: "center" });
+          card.focus({ preventScroll: true });
+        });
+      }
     });
+  }
+
+  let refreshTimer;
+  if (submissions.some((project) => String(project.status).toLowerCase() === "pending")) {
+    refreshTimer = setInterval(async () => {
+      try {
+        const latestProjects = await getStudentProjects(session.email);
+        latestProjects.forEach((project) => {
+          const elements = workflowElements.get(String(project.id));
+          if (elements) applySubmissionWorkflow(project, elements.status, elements.progress);
+        });
+        if (!latestProjects.some((project) => String(project.status).toLowerCase() === "pending")) {
+          clearInterval(refreshTimer);
+        }
+      } catch {
+        // Keep the last known status visible when a background refresh is unavailable.
+      }
+    }, 5000);
   }
 
   (function initCurtainSidebar() {
@@ -139,6 +232,9 @@ async function initPage() {
     });
   })();
 
+  return () => {
+    if (refreshTimer) clearInterval(refreshTimer);
+  };
 }
 
 export default function Profile() {

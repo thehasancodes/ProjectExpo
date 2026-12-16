@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Local Google Sign-in Check</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/client.js" defer></script>
+  </head>
+  <body>
+    <main class="card">
+      <p class="eyebrow">Practice School · local development</p>
+      <h1>Google sign-in check</h1>
+      <p class="intro">Use this local page to exercise the backend sign-in, callback exchange, refresh cookie, and logout flow.</p>
+
+      <button id="google-login" class="primary" type="button">Continue with Google</button>
+
+      <section id="session" class="session" hidden aria-live="polite">
+        <h2>Signed in</h2>
+        <dl>
+          <div><dt>Name</dt><dd id="user-name"></dd></div>
+          <div><dt>Email</dt><dd id="user-email"></dd></div>
+          <div><dt>Role</dt><dd id="user-role"></dd></div>
+        </dl>
+        <div class="actions">
+          <button id="refresh" type="button">Refresh session</button>
+          <button id="logout" type="button">Log out</button>
+        </div>
+      </section>
+
+      <p id="status" class="status" role="status">Not signed in.</p>
+      <p class="note">This development page keeps the access token in memory only. Never use it as a production frontend.</p>
+    </main>
+  </body>
+</html>

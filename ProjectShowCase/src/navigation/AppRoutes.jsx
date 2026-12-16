@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Routes, Route, Navigate, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { getSession, signOut } from "../services/authService.js";
 import { isAdminAuthenticated } from "../services/authServiceAdmin.js";
+import { isApiMode } from "../services/dataMode.js";
 import AdminApprove from "../admin/AdminApprove.jsx";
 import AdminDashboard from "../admin/AdminDashboard.jsx";
 import AdminLogin from "../auth/AdminLogin.jsx";
@@ -10,6 +11,8 @@ import Home from "../general/Home.jsx";
 import ProjectDetail from "../general/ProjectDetail.jsx";
 import Uploads from "../general/Uploads.jsx";
 import Profile from "../general/Profile.jsx";
+import Notifications from "../general/Notifications.jsx";
+import GoogleCallback from "../auth/GoogleCallback.jsx";
 
 const titles = {
   "/admin/login": "Practice School Admin — Login",
@@ -21,6 +24,7 @@ const titles = {
   "/login": "Practice School — Sign In",
   "/signup": "Practice School — Sign In",
   "/profile": "Practice School — Profile",
+  "/notifications": "Practice School — Notifications",
 };
 
 // Route guards use the active auth service; replace the service implementation
@@ -42,9 +46,10 @@ function LegacySignupRedirect() {
 }
 
 function RequireAdmin() {
-  if (!isAdminAuthenticated()) {
-    return <Navigate to="/admin/login" replace />;
-  }
+  const session = getSession();
+  if (isApiMode && !session) return <Navigate to="/login?next=%2Fadmin%2Fdashboard" replace />;
+  if (isApiMode && session?.role !== "administrator") return <Navigate to="/projects" replace />;
+  if (!isApiMode && !isAdminAuthenticated()) return <Navigate to="/admin/login" replace />;
   return <Outlet />;
 }
 
@@ -85,6 +90,7 @@ export default function AppRoutes() {
     <Routes>
       <Route path="/" element={<Navigate to="/projects" replace />} />
       <Route path="/admin/login" element={<AdminLogin />} />
+      <Route path="/auth/callback" element={<GoogleCallback />} />
       <Route element={<RequireAdmin />}>
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
         <Route path="/admin/approve" element={<AdminApprove />} />
@@ -95,6 +101,7 @@ export default function AppRoutes() {
       <Route path="/login" element={<SignIn />} />
       <Route path="/signup" element={<LegacySignupRedirect />} />
       <Route path="/profile" element={<RequireStudent><Profile /></RequireStudent>} />
+      <Route path="/notifications" element={<RequireStudent><Notifications /></RequireStudent>} />
       <Route path="/logout" element={<Logout />} />
       <Route path="*" element={<Navigate to="/projects" replace />} />
     </Routes>

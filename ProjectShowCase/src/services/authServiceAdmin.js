@@ -1,8 +1,14 @@
-import { assertDemoMode } from "./dataMode.js";
+import { assertDemoMode, isApiMode } from "./dataMode.js";
+import { signOut } from "./authService.js";
+import { startGoogleLogin } from "./authService.js";
 
 const ADMIN_AUTH_KEY = "ps_admin_authed";
 
 export function signInAdmin({ email, password }) {
+  if (isApiMode) {
+    startGoogleLogin("/admin/dashboard");
+    return;
+  }
   assertDemoMode();
   if (
     typeof email !== "string" ||
@@ -24,6 +30,7 @@ export function signInAdmin({ email, password }) {
 }
 
 export function isAdminAuthenticated() {
+  if (isApiMode) return false;
   assertDemoMode();
   try {
     return window.localStorage.getItem(ADMIN_AUTH_KEY) === "true";
@@ -33,6 +40,7 @@ export function isAdminAuthenticated() {
 }
 
 export function signOutAdmin() {
+  if (isApiMode) return signOut();
   assertDemoMode();
   try {
     window.localStorage.removeItem(ADMIN_AUTH_KEY);

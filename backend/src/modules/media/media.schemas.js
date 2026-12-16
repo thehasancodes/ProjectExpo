@@ -1,0 +1,7 @@
+import { z } from 'zod';
+
+export const projectIdParamSchema = z.object({ projectId: z.uuid() });
+
+export const uploadRequestSchema = z.object({
+  contentLength: z.number().int().positive(),
+});

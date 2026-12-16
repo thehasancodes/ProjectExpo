@@ -143,3 +143,30 @@ test("API calls fail clearly until a backend base URL is configured", async () =
     /Set VITE_API_BASE_URL/,
   );
 });
+
+test("public API projects normalize the nested submission and team contract", () => {
+  const project = studentProjectService.normalizeApiProject({
+    id: "project-uuid",
+    status: "published",
+    submission: {
+      title: "Published project",
+      description: "A project read from the API.",
+      technologyStack: ["React", "PostgreSQL"],
+      githubUrl: "https://github.com/example/project",
+      hostedUrl: "https://example.com",
+    },
+    team: [
+      { name: "Primary Student", role: "primary_submitter" },
+      { name: "Collaborator", role: "collaborator" },
+    ],
+  });
+
+  assert.equal(project.id, "project-uuid");
+  assert.equal(project.title, "Published project");
+  assert.deepEqual(project.stack, ["React", "PostgreSQL"]);
+  assert.equal(project.github, "https://github.com/example/project");
+  assert.equal(project.liveUrl, "https://example.com");
+  assert.equal(project.leadProfile.name, "Primary Student");
+  assert.equal(project.members.length, 1);
+  assert.equal(project.members[0].name, "Collaborator");
+});

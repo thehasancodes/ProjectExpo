@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import CustomCursor from "../components/CustomCursor.jsx";
 import { signInAdmin } from "../services/authServiceAdmin.js";
+import { isApiMode } from "../services/dataMode.js";
 
 // Replace the demo sign-in service with the admin auth API when its contract exists.
 function AdminLogin() {
   const navigate = useNavigate();
   const [error, setError] = useState("");
+  if (isApiMode) return <Navigate to="/login?next=%2Fadmin%2Fdashboard" replace />;
 
   function handleSubmit(event) {
     event.preventDefault();

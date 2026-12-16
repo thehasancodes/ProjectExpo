@@ -1,0 +1,46 @@
+{
+  "name": "practice-school-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "dev:auth-client": "node dev-auth-client/server.js",
+    "storage:init": "node scripts/init-object-storage.js",
+    "media:worker": "node src/modules/media/media.worker.js",
+    "notifications:worker": "node src/modules/notifications/notifications.worker.js",
+    "admin:promote": "node scripts/promote-google-admin.js",
+    "start": "node src/server.js",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/s3-presigned-post": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1189.0",
+    "argon2": "^0.45.3",
+    "bullmq": "^6.7.14",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^16.6.1",
+    "drizzle-orm": "^0.45.4",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "google-auth-library": "^11.4.0",
+    "helmet": "^8.3.1",
+    "ioredis": "^6.1.1",
+    "jose": "^6.3.1",
+    "nodemailer": "^10.6.6",
+    "pino": "^9.14.0",
+    "pino-http": "^10.5.0",
+    "postgres": "^4.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.11"
+  }
+}

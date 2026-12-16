@@ -6,7 +6,8 @@ import Modal from "../components/Modal.jsx";
 import { CurtainSidebar } from "../components/Sidebar.jsx";
 import { demoPosterFallback } from "../demo/media.js";
 import { getSession } from "../services/authService.js";
-import { getHostedProjects, getProjectFileUrl } from "../services/projectService.js";
+import { getHostedProjects, getProjectFileUrl, getPublishedProjectMedia } from "../services/projectService.js";
+import { isApiMode } from "../services/dataMode.js";
 
 const CURSOR_LABELS = [
   { selector: ".video-card", text: "View" },
@@ -103,7 +104,9 @@ async function initPage(isActive) {
           ? project.stack
           : String(project.stack || "").split(",").map((item) => item.trim()).filter(Boolean);
         return {
+          projectId: isApiMode ? project.id : "",
           slug: escapeHtml(project.slug),
+          detailUrl: `/project-detail?project=${encodeURIComponent(project.id || project.slug)}`,
           title: escapeHtml(project.title),
           category: escapeHtml(project.category || "Student Project"),
           poster: escapeHtml(project.poster || EMPTY_POSTER),
@@ -410,6 +413,33 @@ async function initPage(isActive) {
         let mediaDisposed = false;
         function resolveVideoUrl(video) {
           if (video.videoUrl) return Promise.resolve(video.videoUrl);
+          if (video.previewUrl && !video.projectId) return Promise.resolve(video.previewUrl);
+          if (video.projectId) {
+            const cached = mediaUrlPromises.get(video.projectId);
+            if (!cached || cached.expiresAt <= Date.now()) {
+              const request = getPublishedProjectMedia(video.projectId)
+                .then((media) => {
+                  if (!media) return "";
+                  video.poster = media.thumbnailUrl || video.poster;
+                  video.previewUrl = media.previewUrl || "";
+                  const card = cardElements.find((entry) => entry.index === videos.indexOf(video))?.videoElement;
+                  if (card && video.poster) card.poster = video.poster;
+                  if (openIndex === videos.indexOf(video) && video.poster) {
+                    modalPoster.src = video.poster;
+                  }
+                  return video.previewUrl;
+                })
+                .catch((error) => {
+                  console.error("Unable to load published project media.", error);
+                  return "";
+                });
+              mediaUrlPromises.set(video.projectId, {
+                promise: request,
+                expiresAt: Date.now() + 4 * 60 * 1000,
+              });
+            }
+            return mediaUrlPromises.get(video.projectId).promise;
+          }
           if (!video.walkthroughKey) return Promise.resolve("");
           if (!mediaUrlPromises.has(video.walkthroughKey)) {
             const request = getProjectFileUrl(video.walkthroughKey)
@@ -587,6 +617,10 @@ async function initPage(isActive) {
                     <span class="block font-mono text-[0.625rem] text-muted">${video.liveLabel}</span>
                   </div>
                   <span class="mono text-[#a5b8a0]">Live ↗</span>
+                </a>
+                <a class="flex items-center justify-between gap-[10px] border border-line bg-ground px-[14px] py-[12px] transition-[border-color,transform] hover:translate-x-[3px] hover:border-accent" href="${video.detailUrl}">
+                  <span class="text-[0.875rem] font-medium">Open project page</span>
+                  <span class="mono">Details</span>
                 </a>
               </aside>
             </div>

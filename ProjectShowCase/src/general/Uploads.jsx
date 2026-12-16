@@ -4,7 +4,8 @@ import CustomCursor from "../components/CustomCursor.jsx";
 import Header from "../components/Header.jsx";
 import { CurtainSidebar } from "../components/Sidebar.jsx";
 import { getSession } from "../services/authService.js";
-import { saveProjectFile, submitProject } from "../services/projectService.js";
+import { isApiMode } from "../services/dataMode.js";
+import { saveProjectFile, submitProject, uploadProjectVideo } from "../services/projectService.js";
 
 // Keep uploads and submission status behind these services when the API is added.
 // Tracks listeners registered by the page script so StrictMode cleanup is complete.
@@ -32,6 +33,9 @@ function initPage() {
   const MAX_VIDEO_BYTES = 30 * 1024 * 1024;
   const uploadForm = document.getElementById("upload-form");
   const reviewBanner = document.getElementById("review-banner");
+  const progressPanel = document.getElementById("submission-progress");
+  const progressTitle = document.getElementById("submission-progress-title");
+  const progressMessage = document.getElementById("submission-progress-message");
   const errorEl = document.getElementById("project-submit-error");
   const session = getSession();
   const selectedFiles = {};
@@ -48,6 +52,12 @@ function initPage() {
     errorEl.classList.toggle("hidden", !message);
   }
 
+  function showSubmissionProgress(title, message) {
+    progressTitle.textContent = title;
+    progressMessage.textContent = message;
+    progressPanel.classList.remove("hidden");
+  }
+
   function initUploadSlot(dropzone) {
     const field = dropzone.closest(".field");
     const slot = dropzone.dataset.slot;
@@ -61,8 +71,8 @@ function initPage() {
     async function handleFile(file) {
       if (!file) return;
       showFileError(errorEl, "");
-      if (!file.type.startsWith("video/") || file.size > MAX_VIDEO_BYTES) {
-        showFileError(errorEl, "Upload a video file under 30 MB.");
+      if (file.type !== "video/mp4" || file.size > MAX_VIDEO_BYTES) {
+        showFileError(errorEl, "Upload an MP4 video under 30 MB.");
         return;
       }
 
@@ -150,8 +160,12 @@ function initPage() {
     }
 
     const submitButton = uploadForm.querySelector('button[type="submit"]');
+    let createdProjectId = "";
+    let openedSubmissionPage = false;
     submitButton.disabled = true;
     try {
+      if (isApiMode && !selectedFiles.main) throw new Error("Choose the project walkthrough MP4 before submitting.");
+      showSubmissionProgress("Submitting project details", "Please keep this page open while we save your submission.");
       const fileKeys = {};
       if (selectedFiles.main) {
         fileKeys.main = await saveProjectFile(selectedFiles.main);
@@ -160,7 +174,7 @@ function initPage() {
         name: row.querySelector(".member-name-input").value.trim(),
         email: row.querySelector(".member-email-input").value.trim().toLowerCase(),
       }));
-      await submitProject({
+      const submitted = await submitProject({
         title: document.getElementById("project-name").value.trim(),
         headline: document.getElementById("project-name").value.trim(),
         category: "Student Project",
@@ -174,7 +188,7 @@ function initPage() {
           .filter(Boolean),
         githubUrl: github,
         hostedUrl: liveUrl,
-        collaborators: members,
+        collaborators: members.filter((member) => member.email !== session.email.toLowerCase()),
         members,
         submittedBy: session.email,
         submittedByName: session.name,
@@ -182,6 +196,22 @@ function initPage() {
         fileNames: Object.fromEntries(Object.entries(selectedFiles).map(([key, file]) => [key, file.name])),
         poster: "",
       });
+      createdProjectId = submitted?.id || "";
+      if (submitted?.id && selectedFiles.main) {
+        showSubmissionProgress("Uploading walkthrough video", "Your video is being transferred securely. The submission page will open when it reaches storage.");
+        await uploadProjectVideo(submitted.id, selectedFiles.main, {
+          onUploadPrepared: () => {
+            openedSubmissionPage = true;
+            window.__go(`/profile?submission=${encodeURIComponent(submitted.id)}`);
+          },
+        });
+        if (openedSubmissionPage) return;
+        showSubmissionProgress("Preparing video for review", "Your video is received. We are generating the admin preview now.");
+      }
+      if (submitted?.id && !openedSubmissionPage) {
+        window.__go(`/profile?submission=${encodeURIComponent(submitted.id)}`);
+        return;
+      }
       reviewBanner.classList.remove("hidden");
       uploadForm.reset();
       Object.keys(selectedFiles).forEach((key) => delete selectedFiles[key]);
@@ -191,6 +221,11 @@ function initPage() {
       firstMember.querySelector(".member-email-input").value = session.email;
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (error) {
+      if (createdProjectId && openedSubmissionPage) {
+        window.__go(`/profile?submission=${encodeURIComponent(createdProjectId)}&uploadFailed=1`);
+        return;
+      }
+      progressPanel.classList.add("hidden");
       errorEl.textContent = error instanceof Error ? error.message : "Unable to submit this project.";
       errorEl.classList.remove("hidden");
     } finally {
@@ -324,9 +359,9 @@ export default function Uploads() {
             <div className="grid gap-[8px]">
               <div className="flex items-baseline justify-between gap-[12px]">
                 <label htmlFor="project-stack" className="text-[0.875rem] font-medium">Tech Stack</label>
-                <span className="mono text-[0.625rem] text-muted">Optional</span>
+              <span className="mono text-[0.625rem] text-muted">Required</span>
               </div>
-              <input id="project-stack" className="w-full border border-line bg-surface px-[16px] py-[13px] text-[0.9375rem] text-ink outline-none transition-colors placeholder:text-[#6d6d64] focus:border-accent focus:bg-[#1f201a]" type="text" placeholder="e.g. React, Node.js, PostgreSQL" />
+              <input id="project-stack" className="w-full border border-line bg-surface px-[16px] py-[13px] text-[0.9375rem] text-ink outline-none transition-colors placeholder:text-[#6d6d64] focus:border-accent focus:bg-[#1f201a]" type="text" required placeholder="e.g. React, Node.js, PostgreSQL" />
             </div>
 
              <div className="grid gap-[8px]">
@@ -366,7 +401,7 @@ export default function Uploads() {
               <Button type="button" className="browse-btn mono mt-[4px] border border-ink px-[16px] py-[9px] text-ink transition-colors hover:bg-ink hover:text-ground">
                 Select File from Folder
               </Button>
-              <input className="slot-input" type="file" accept="video/*" hidden />
+              <input className="slot-input" type="file" accept="video/mp4,.mp4" hidden />
             </div>
 
             <div className="file-error hidden font-mono text-[0.6875rem] text-accent">
@@ -393,6 +428,11 @@ export default function Uploads() {
             <Button type="submit" className="inline-flex items-center gap-[10px] bg-accent px-[28px] py-[15px] text-[0.9375rem] font-semibold tracking-[-0.01em] text-ground transition-[transform,background-color] hover:-translate-y-[1px] hover:bg-ink">
               Submit for Review <span>&rarr;</span>
             </Button>
+          </div>
+          <div id="submission-progress" className="hidden border border-line bg-surface px-[18px] py-[16px]" role="status" aria-live="polite">
+            <strong id="submission-progress-title" className="block text-[0.9375rem]">Submitting project</strong>
+            <span id="submission-progress-message" className="text-[0.8125rem] text-muted" />
+            <div className="mt-3 h-1 overflow-hidden bg-line"><div className="h-full w-1/3 animate-pulse bg-accent" /></div>
           </div>
         </form>
       </div>

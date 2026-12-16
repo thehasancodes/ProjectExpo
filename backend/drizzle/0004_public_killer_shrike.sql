@@ -1,0 +1,2 @@
+ALTER TABLE "notifications" DROP CONSTRAINT "notifications_event_type_check";--> statement-breakpoint
+ALTER TABLE "notifications" ADD CONSTRAINT "notifications_event_type_check" CHECK ("notifications"."event_type" IN ('project_submitted', 'project_approved', 'project_rejected', 'project_unpublished', 'ownership_transferred', 'account_deactivated', 'account_reactivated'));

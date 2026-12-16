@@ -1,12 +1,16 @@
 import { demoAccounts } from "../demo/accounts.js";
 import { assertDemoMode, isApiMode } from "./dataMode.js";
-import { apiRequest, setAccessToken } from "./apiClient.js";
+import { apiRequest, getApiBaseUrl, setAccessToken } from "./apiClient.js";
 
 // Accounts + session data layer (localStorage).
 const ACCOUNTS_KEY = "ps_accounts";
 const SESSION_KEY = "ps_auth_user";
 
-// Keep demo sign-in here until a backend auth contract replaces this adapter.
+export function startGoogleLogin(nextPath = "/projects") {
+  if (!isApiMode) throw new Error("Enable API mode and set VITE_API_BASE_URL to use Google sign-in.");
+  sessionStorage.setItem("ps_auth_next", ["/uploads", "/profile", "/notifications", "/admin/dashboard"].includes(nextPath) ? nextPath : "/projects");
+  window.location.assign(`${getApiBaseUrl()}/auth/google/login`);
+}
 
 function readList(key) {
   const value = localStorage.getItem(key);

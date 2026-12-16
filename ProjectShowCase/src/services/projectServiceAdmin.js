@@ -1,6 +1,7 @@
 import { demoProjects } from "../demo/projects.js";
 import { demoPendingSubmissions } from "../demo/submissions.js";
-import { assertDemoMode } from "./dataMode.js";
+import { assertDemoMode, isApiMode } from "./dataMode.js";
+import { apiRequest } from "./apiClient.js";
 
 const PROJECT_STATE_KEY = "ps_admin_project_state";
 const LEGACY_HOSTED_KEY = "ps_admin_hosted";
@@ -315,6 +316,26 @@ export function getStudentSubmissions(email) {
 }
 
 export function getDashboardData() {
+  if (isApiMode) return (async () => {
+    const [publishedPayload, unpublishedPayload, pendingPayload] = await Promise.all([
+      apiRequest("admin/projects?status=published&limit=50", { authenticated: true }),
+      apiRequest("admin/projects?status=unpublished&limit=50", { authenticated: true }),
+      apiRequest("admin/projects?status=pending_review&limit=50", { authenticated: true }),
+    ]);
+    const publishedRows = publishedPayload?.data?.projects || [];
+    const unpublishedRows = unpublishedPayload?.data?.projects || [];
+    const pendingRows = pendingPayload?.data?.projects || [];
+    const mapAdminProject = (row) => ({
+      ...row, title: row.submission?.title || "Untitled Project",
+      description: row.submission?.description || "", headline: row.submission?.description || "",
+      lead: row.submission?.submitter?.name || "Student",
+      github: row.submission?.githubUrl || "", liveUrl: row.submission?.hostedUrl || "",
+      category: "Student Project", poster: "",
+    });
+    const projects = publishedRows.map(mapAdminProject);
+    const unpublishedProjects = unpublishedRows.map(mapAdminProject);
+    return { projects, unpublishedProjects, pendingCount: pendingRows.length, rejectedCount: 0, totalProjects: projects.length + unpublishedProjects.length + pendingRows.length };
+  })();
   const state = getProjectState();
   return {
     projects: state.published.map(cloneProject),
@@ -325,7 +346,38 @@ export function getDashboardData() {
   };
 }
 
+export function unpublishAdminProject(projectId) {
+  if (!isApiMode) throw new Error("Project publishing controls require API mode.");
+  return apiRequest(`admin/projects/${encodeURIComponent(projectId)}/unpublish`, { method: "POST", authenticated: true });
+}
+
+export function republishAdminProject(projectId) {
+  if (!isApiMode) throw new Error("Project publishing controls require API mode.");
+  return apiRequest(`admin/projects/${encodeURIComponent(projectId)}/republish`, { method: "POST", authenticated: true });
+}
+
+export function permanentlyDeleteAdminProject(projectId) {
+  if (!isApiMode) throw new Error("Project deletion requires API mode.");
+  return apiRequest(`admin/projects/${encodeURIComponent(projectId)}`, { method: "DELETE", authenticated: true });
+}
+
 export function getApprovalData() {
+  if (isApiMode) return (async () => {
+    const payload = await apiRequest("admin/projects?limit=50", { authenticated: true });
+    const pendingProjects = (payload?.data?.projects || []).map((row) => {
+      const submission = row.submission || {};
+      return {
+        id: row.id, status: row.status, title: submission.title || "Untitled Project",
+        description: submission.description || "", stack: submission.technologyStack || [],
+        github: submission.githubUrl || "", liveUrl: submission.hostedUrl || "",
+        submittedAt: submission.submittedAt || row.createdAt,
+        members: (submission.team || []).map((member) => ({ name: member.name || "", email: member.email || "" })),
+        videoInfo: row.media?.status ? `${row.media.status}${row.media.durationSeconds ? ` · ${row.media.durationSeconds}s` : ""}` : "Video not uploaded",
+        mediaStatus: row.media?.status || "missing",
+      };
+    });
+    return { pendingProjects, pendingCount: pendingProjects.length };
+  })();
   const pendingProjects = getPendingProjects();
   return {
     pendingProjects,
@@ -416,6 +468,7 @@ function toPublishedProject(submission) {
 }
 
 export function approvePendingProject(id) {
+  if (isApiMode) return apiRequest(`admin/projects/${encodeURIComponent(id)}/review`, { method: "POST", authenticated: true, body: { decision: "approved" } });
   const state = getProjectState();
   const submission = state.pending.find((project) => project.id === id);
 
@@ -448,6 +501,7 @@ export function approvePendingProject(id) {
 }
 
 export function rejectPendingProject(id, reason) {
+  if (isApiMode) return apiRequest(`admin/projects/${encodeURIComponent(id)}/review`, { method: "POST", authenticated: true, body: { decision: "rejected", reason } });
   if (typeof reason !== "string" || !reason.trim()) {
     throw new Error("Enter a reason before rejecting this submission.");
   }

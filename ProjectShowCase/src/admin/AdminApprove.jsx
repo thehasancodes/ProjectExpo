@@ -4,6 +4,8 @@ import Sidebar from '../components/SidebarAdmin.jsx'
 import { demoPosterFallback } from '../demo/media.js'
 import { signOutAdmin } from '../services/authServiceAdmin.js'
 import { getProjectFileUrl } from '../services/projectService.js'
+import { getAdminProjectMedia } from '../services/projectService.js'
+import { isApiMode } from '../services/dataMode.js'
 import {
   approvePendingProject,
   getApprovalData,
@@ -17,9 +19,12 @@ function getErrorMessage(error) {
     : 'Something went wrong. Please try again.'
 }
 
-function useProjectMedia(key, fallbackUrl = '') {
-  const [url, setUrl] = useState(key ? '' : fallbackUrl)
-  const [isLoading, setIsLoading] = useState(Boolean(key))
+function useProjectMedia(project, fallbackUrl = '') {
+  const key = project.walkthroughKey
+  const projectId = project.id
+  const canLoadApiMedia = isApiMode && project.mediaStatus === 'ready'
+  const [url, setUrl] = useState(key || canLoadApiMedia ? '' : fallbackUrl)
+  const [isLoading, setIsLoading] = useState(Boolean(key || canLoadApiMedia))
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -28,8 +33,9 @@ function useProjectMedia(key, fallbackUrl = '') {
 
     Promise.resolve()
       .then(() => {
-        setIsLoading(Boolean(key))
+        setIsLoading(Boolean(key || canLoadApiMedia))
         setError('')
+        if (canLoadApiMedia) return getAdminProjectMedia(projectId).then((media) => media?.videoUrl || '')
         return key ? getProjectFileUrl(key) : fallbackUrl
       })
       .then((resolvedUrl) => {
@@ -59,7 +65,7 @@ function useProjectMedia(key, fallbackUrl = '') {
         URL.revokeObjectURL(objectUrl)
       }
     }
-  }, [fallbackUrl, key])
+  }, [fallbackUrl, key, projectId, canLoadApiMedia])
 
   return { error, isLoading, setError, setUrl, url }
 }
@@ -106,7 +112,7 @@ function ExternalProjectLink({ href, children }) {
 
 function ReviewCard({ project, isProcessing, onApprove, onReject }) {
   const members = Array.isArray(project.members) ? project.members : []
-  const video = useProjectMedia(project.walkthroughKey, project.videoUrl || '')
+  const video = useProjectMedia(project, project.videoUrl || '')
 
   return (
     <article className="grid gap-5 border border-line bg-surface p-[clamp(20px,3vw,28px)]">
@@ -216,7 +222,7 @@ function ReviewCard({ project, isProcessing, onApprove, onReject }) {
         </button>
         <button
           className="min-h-11 bg-accent px-[22px] py-3 font-semibold text-ground transition-colors duration-200 hover:bg-ink disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none"
-          disabled={isProcessing}
+          disabled={isProcessing || Boolean(project.mediaStatus && project.mediaStatus !== 'ready')}
           onClick={onApprove}
           type="button"
         >
@@ -270,17 +276,19 @@ function AdminApprove() {
     setLoadAttempt((attempt) => attempt + 1)
   }
 
-  function handleDecision(project, decision, reason) {
+  async function handleDecision(project, decision, reason) {
     setActionError('')
     setActionNotice('')
     setProcessingId(project.id)
 
     try {
-      const result =
+      const result = await (
         decision === 'approve'
           ? approvePendingProject(project.id)
           : rejectPendingProject(project.id, reason)
-      setPendingProjects(result.pendingProjects)
+      )
+      if (Array.isArray(result?.pendingProjects)) setPendingProjects(result.pendingProjects)
+      else setPendingProjects((projects) => projects.filter((item) => item.id !== project.id))
       setActionNotice(
         decision === 'approve'
           ? `${project.title} approved and published.`
@@ -303,10 +311,10 @@ function AdminApprove() {
     }
   }
 
-  function handleSignOut() {
+  async function handleSignOut() {
     setActionError('')
     try {
-      signOutAdmin()
+      await signOutAdmin()
       navigate('/admin/login', { replace: true })
     } catch (error) {
       setActionError(getErrorMessage(error))

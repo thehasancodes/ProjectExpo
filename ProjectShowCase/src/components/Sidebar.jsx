@@ -60,6 +60,7 @@ const CURTAIN_ITEMS = [
   { id: "dashboard", idx: "01", label: "Dashboard", href: "/projects" },
   { id: "uploads", idx: "02", label: "Uploads", href: "/uploads" },
   { id: "profile", idx: "03", label: "Profile", href: "/profile" },
+  { id: "notifications", idx: "04", label: "Notifications", href: "/notifications" },
 ];
 
 // Slide-out "curtain" menu on the public pages. `asButtons` renders buttons that the

@@ -1,0 +1,90 @@
+name: backend-expo
+
+services:
+  api:
+    profiles: ["app"]
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      REDIS_URL: redis://redis:6379
+      OBJECT_STORAGE_ENDPOINT: http://silo:9000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      redis:
+        condition: service_healthy
+      silo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/ready').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  media-worker:
+    profiles: ["app"]
+    build: .
+    restart: unless-stopped
+    command: ["node", "src/modules/media/media.worker.js"]
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      REDIS_URL: redis://redis:6379
+      OBJECT_STORAGE_ENDPOINT: http://silo:9000
+      FFMPEG_PATH: ffmpeg
+      FFPROBE_PATH: ffprobe
+    depends_on:
+      redis:
+        condition: service_healthy
+      silo:
+        condition: service_healthy
+
+  notifications-worker:
+    profiles: ["app"]
+    build: .
+    restart: unless-stopped
+    command: ["node", "src/modules/notifications/notifications.worker.js"]
+    env_file: .env
+    environment:
+      NODE_ENV: production
+
+  redis:
+    image: redis:8.4.10-alpine3.22
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  silo:
+    image: docker.io/pgsty/silo:RELEASE.2026-12-07T07-00-00Z
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${SILO_ROOT_USER:?Set SILO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${SILO_ROOT_PASSWORD:?Set SILO_ROOT_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - silo_data:/data
+    healthcheck:
+      test: ["CMD", "/usr/bin/silo", "healthcheck", "ready"]
+      interval: 10s
+      timeout: 10s
+      start_period: 15s
+      retries: 10
+
+volumes:
+  redis_data:
+  silo_data:
