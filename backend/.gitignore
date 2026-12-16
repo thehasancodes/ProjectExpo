@@ -6,3 +6,4 @@ coverage/
 dist/
 logs/
 npm-debug.log*
+AGENTS/
