@@ -1,4 +1,4 @@
-# ProjectDisplayer
+# ProjectExpo
 
 This repository contains the Practice School showcase frontend and API backend.
 
