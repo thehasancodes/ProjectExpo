@@ -261,6 +261,8 @@ async function initPage(isActive) {
       const disposeProjects = (function initProjects() {
         const track = document.getElementById("video-track");
         const viewport = document.getElementById("carousel-viewport");
+        const previousButton = document.getElementById("carousel-prev");
+        const nextButton = document.getElementById("carousel-next");
         const dotsContainer = document.getElementById("carousel-dots");
         const modal = document.getElementById("video-modal");
         const modalClose = document.getElementById("modal-close");
@@ -279,8 +281,10 @@ async function initPage(isActive) {
         let suppressClickUntil = 0;
 
         if (videos.length === 0) {
+          previousButton.hidden = true;
+          nextButton.hidden = true;
           track.classList.add("min-h-[280px]", "justify-center", "items-center", "p-[28px]", "transform-none");
-          track.classList.remove("[transform:translateX(calc(50%-(var(--position)*(var(--card-width)+18px))-var(--card-width)/2))]");
+          track.classList.remove("[transform:translateX(calc(50%-(var(--position)*(var(--card-width)+var(--card-gap)))-var(--card-width)/2))]");
           track.innerHTML = `
             <div class="w-full max-w-[520px] border border-line bg-surface p-[42px] text-center">
               <span class="mono text-accent">Showcase · 00</span>
@@ -293,8 +297,13 @@ async function initPage(isActive) {
 
         const n = videos.length;
         const mod = (value) => ((value % n) + n) % n;
+        const PREVIEW_DURATION_SECONDS = 5;
         const cardElements = [];
         const dotElements = [];
+        if (n < 2) {
+          previousButton.hidden = true;
+          nextButton.hidden = true;
+        }
 
         videos.forEach((video, index) => {
           const card = document.createElement("div");
@@ -348,11 +357,21 @@ async function initPage(isActive) {
             frame.classList.toggle("bg-black", isPortrait);
             frame.style.backgroundImage = isPortrait ? "none" : "";
           };
+          const handlePreviewTime = () => {
+            if (
+              videoElement.duration > PREVIEW_DURATION_SECONDS &&
+              videoElement.currentTime >= PREVIEW_DURATION_SECONDS
+            ) {
+              videoElement.currentTime = 0;
+            }
+          };
           videoElement.addEventListener("loadedmetadata", handleCardMetadata);
+          videoElement.addEventListener("timeupdate", handlePreviewTime);
           cardElements.push({
             card,
             videoElement,
             handleCardMetadata,
+            handlePreviewTime,
             index,
             slot: index,
           });
@@ -368,6 +387,8 @@ async function initPage(isActive) {
         });
 
         const getActive = () => mod(position);
+        const getVisibleIndexes = (active = getActive()) =>
+          new Set([mod(active - 1), active, mod(active + 1)]);
 
         // Card width + gap: moving a card one full lap along the track shifts it by n * step.
         let step = 0;
@@ -468,8 +489,9 @@ async function initPage(isActive) {
         }
 
         function syncCardPlayback(active) {
+          const visibleIndexes = getVisibleIndexes(active);
           cardElements.forEach(({ videoElement, index }) => {
-            if (index !== active || openIndex !== null || reducedMotion) {
+            if (!visibleIndexes.has(index) || openIndex !== null || reducedMotion) {
               pauseCardVideo(videoElement);
               return;
             }
@@ -477,7 +499,7 @@ async function initPage(isActive) {
               if (
                 !url ||
                 openIndex !== null ||
-                getActive() !== active ||
+                !getVisibleIndexes().has(index) ||
                 !videoElement.isConnected
               ) {
                 return;
@@ -538,6 +560,15 @@ async function initPage(isActive) {
           renderActive();
           resetTimer();
         }
+
+        previousButton.addEventListener("click", () => {
+          move(-1);
+          resetTimer();
+        });
+        nextButton.addEventListener("click", () => {
+          move(1);
+          resetTimer();
+        });
 
         const modalDetails = document.getElementById("modal-details");
 
@@ -721,11 +752,11 @@ async function initPage(isActive) {
         viewport.addEventListener(
           "wheel",
           (event) => {
-            const delta =
-              Math.abs(event.deltaX) > Math.abs(event.deltaY)
-                ? event.deltaX
-                : event.deltaY;
-            if (!delta) return;
+            if (
+              !event.deltaX ||
+              Math.abs(event.deltaX) <= Math.abs(event.deltaY)
+            )
+              return;
             event.preventDefault();
             const scale =
               event.deltaMode === WheelEvent.DOM_DELTA_LINE
@@ -733,7 +764,7 @@ async function initPage(isActive) {
                 : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
                   ? window.innerHeight
                   : 1;
-            accumulatedDelta += delta * scale;
+            accumulatedDelta += event.deltaX * scale;
             clearTimeout(idleTimer);
             idleTimer = setTimeout(() => {
               accumulatedDelta = 0;
@@ -822,8 +853,9 @@ async function initPage(isActive) {
           window.removeEventListener("resize", handleResize);
           modalVideo.removeEventListener("error", handleModalVideoError);
           modalVideo.removeEventListener("loadedmetadata", handleModalVideoMetadata);
-          cardElements.forEach(({ videoElement, handleCardMetadata }) => {
+          cardElements.forEach(({ videoElement, handleCardMetadata, handlePreviewTime }) => {
             videoElement.removeEventListener("loadedmetadata", handleCardMetadata);
+            videoElement.removeEventListener("timeupdate", handlePreviewTime);
             pauseCardVideo(videoElement);
           });
           modalVideo.pause();
@@ -961,7 +993,7 @@ export default function Home() {
         className="projects-page flex min-h-screen flex-col justify-center overflow-hidden pt-[122px] pb-[36px] max-[700px]:justify-start max-[700px]:pt-[105px]"
       >
         <div className="projects-heading relative z-[2] -translate-y-[14px] px-[clamp(20px,5vw,72px)] transition-[filter,transform] duration-[400ms] ease-in-out">
-          <span className="mono text-accent"> Our</span>
+
           <div className="flex items-baseline gap-[clamp(12px,2.4vw,36px)] max-[700px]:gap-[10px]">
             <h1 className="mt-[20px] mb-[18px] text-[clamp(3.75rem,12vw,11.25rem)] leading-[0.82] font-semibold tracking-[-0.045em] after:content-none max-[700px]:mt-[18px] max-[700px]:mb-[14px] max-[700px]:text-[19vw]">
               Projects<span className="text-accent">.</span>
@@ -985,8 +1017,26 @@ export default function Home() {
           </p>
         </div>
 
-        <div id="carousel-viewport" className="carousel-viewport mt-[61px] mb-[24px] w-full overflow-hidden transition-[filter,transform] duration-[400ms] ease-in-out max-[700px]:mt-[52px] [touch-action:pan-y]">
-          <div id="video-track" className="video-track flex items-start gap-[18px] [--card-width:min(61vw,650px)] [transform:translateX(calc(50%-(var(--position)*(var(--card-width)+18px))-var(--card-width)/2))] transition-transform duration-[800ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] pl-[18px] max-[700px]:gap-[12px] max-[700px]:[--card-width:82vw]" style={{ "--position": "5" }} />
+        <div id="carousel-viewport" className="carousel-viewport relative mt-[61px] mb-[24px] w-full overflow-hidden transition-[filter,transform] duration-[400ms] ease-in-out max-[700px]:mt-[52px] [touch-action:pan-y]">
+          <Button
+            id="carousel-prev"
+            type="button"
+            aria-label="Previous project"
+            aria-controls="video-track"
+            className="absolute top-[30%] left-[clamp(16px,5vw,72px)] z-[2] grid size-[48px] place-items-center border border-[rgba(236,235,228,0.48)] bg-[rgba(17,18,14,0.4)] font-mono text-[1.375rem] text-ink opacity-[0.72] backdrop-blur-[4px] transition-[opacity,border-color,background-color] duration-200 hover:border-accent hover:opacity-100 focus-visible:opacity-100 max-[700px]:left-[12px] max-[700px]:size-[40px]"
+          >
+            <span aria-hidden="true">&larr;</span>
+          </Button>
+          <div id="video-track" className="video-track flex items-start [--card-gap:18px] [gap:var(--card-gap)] [--card-width:min(61vw,650px)] [transform:translateX(calc(50%-(var(--position)*(var(--card-width)+var(--card-gap)))-var(--card-width)/2))] transition-transform duration-[800ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] max-[700px]:[--card-gap:12px] max-[700px]:[--card-width:82vw]" style={{ "--position": "5" }} />
+          <Button
+            id="carousel-next"
+            type="button"
+            aria-label="Next project"
+            aria-controls="video-track"
+            className="absolute top-[30%] right-[clamp(16px,5vw,72px)] z-[2] grid size-[48px] place-items-center border border-[rgba(236,235,228,0.48)] bg-[rgba(17,18,14,0.4)] font-mono text-[1.375rem] text-ink opacity-[0.72] backdrop-blur-[4px] transition-[opacity,border-color,background-color] duration-200 hover:border-accent hover:opacity-100 focus-visible:opacity-100 max-[700px]:right-[12px] max-[700px]:size-[40px]"
+          >
+            <span aria-hidden="true">&rarr;</span>
+          </Button>
         </div>
 
         <div className="carousel-controls flex items-center justify-between gap-[18px] px-[clamp(20px,5vw,72px)] text-muted transition-[filter,transform] duration-[400ms] ease-in-out max-[700px]:items-start">
@@ -1012,6 +1062,50 @@ export default function Home() {
           </div>
             <div id="modal-details" className="modal-details mx-auto mt-[48px] grid w-full max-w-[980px] gap-[48px] border-t border-line pt-[48px] [border-top-color:rgba(44,45,38,calc(0.25+var(--modal-scroll,0)*0.75))] [opacity:calc(0.15+var(--modal-scroll,0)*0.85)] [transform:translateY(calc((1-var(--modal-scroll,0))*28px))]" />
         </Modal>
+      </section>
+
+      <section
+        id="about"
+        aria-labelledby="about-heading"
+        className="border-t border-line px-[clamp(20px,5vw,72px)] py-[clamp(64px,10vw,128px)]"
+      >
+        <div className="mx-auto grid w-full max-w-[1200px] gap-[clamp(36px,7vw,96px)] md:grid-cols-[0.8fr_1.2fr]">
+          <div>
+
+            <h2
+              id="about-heading"
+              className="mt-[18px] text-[clamp(3rem,8vw,7rem)] leading-[0.9] font-semibold tracking-[-0.06em]"
+            >
+              Made to share<span className="text-accent">.</span>
+            </h2>
+          </div>
+          <div className="flex flex-col justify-end">
+            <p className="max-w-[620px] text-[clamp(1.125rem,2vw,1.5rem)] leading-[1.45] tracking-[-0.03em] text-muted">
+              This project showcase was developed for{" "}
+              <span className="text-accent">Practice School</span> to bring
+              student projects together and share the ideas behind them.
+            </p>
+            <div className="mt-[36px] border-t border-line pt-[20px]">
+              <span className="mono text-muted">Developed By </span>
+              <ul className="mt-[18px] flex flex-col items-start gap-[10px]">
+                {[
+                  "Mehedi Hasan",
+                  "Junevenson M. Kharkongor",
+                  "Sourav Pratim Kashyap",
+                  "Kapil Boro",
+                ].map((name) => (
+                  <li
+                    key={name}
+                    className="inline-flex items-center gap-[10px] border border-line px-[14px] py-[10px] text-[clamp(0.9375rem,1.5vw,1.125rem)] tracking-[-0.02em]"
+                  >
+                    <span aria-hidden="true" className="size-[7px] rotate-45 bg-accent" />
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
       </section>
     </main>
 
